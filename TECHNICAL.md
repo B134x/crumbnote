@@ -1,0 +1,126 @@
+# Technical notes
+
+## How it works
+
+1. `ffmpeg` takes the sound out of the video, and [faster-whisper](https://github.com/SYSTRAN/faster-whisper) writes down the speech.
+2. `ffmpeg` takes a picture every 1.5 seconds, and [RapidOCR](https://github.com/RapidAI/RapidOCR) reads the text in each one.
+3. Crumbnote keeps one picture for each screen that changes.
+4. If you pick a language under **Translate to**, a model on your computer translates the lines.
+5. It writes one file beside the video and never overwrites an earlier one.
+
+| Make | You get |
+|---|---|
+| Notes (.md) | What is said and what is on screen, with times and a picture of each screen |
+| Plain text (.txt) | The same words with no times and no pictures |
+| Subtitles (.srt) | The spoken lines with their times, named so that players such as VLC find them |
+
+Subtitles need the sound alone, so Crumbnote skips reading the screen and finishes sooner.
+
+## What goes online
+
+On first launch the Windows program downloads models from Hugging Face and argos-net.com and checks each against a recorded checksum. Running from source, `setup_app.py` also downloads Python packages from PyPI, checked by hash. The bigger speech model, if you ask for it, comes from Hugging Face.
+
+After that your videos and notes stay on your computer, and Crumbnote sends no usage data. It keeps your settings in `Documents/Crumbnote`.
+
+## Options
+
+Video language and Translate to sit behind the arrow in the corner. The rest is under **Preferences**, with less common settings under **Advanced**.
+
+| In the window | What it does |
+|---|---|
+| Video language | Detects the language, or takes the one you pick |
+| Translate to | None, English, Indonesian, Chinese or Japanese |
+| Save as | The kinds of file the small arrow offers |
+| Include | Speech, screen text or both, in notes and text files |
+| Use graphics card | See Speed below |
+| App language | English, Indonesian, Chinese, Japanese or Javanese |
+| Bigger speech model | Fewer mistakes, about 3 times slower at listening, 1.5 GB |
+| Keep screenshots | Untick it for notes with words alone |
+| Cancel | Stops the work and leaves no half-written notes |
+| About | The ⓘ in the bottom left corner: version, links and disclaimer |
+| Save to | Beside the video, or a folder you choose |
+| History | What you made before. Right-click a line to open the file or folder |
+
+An AI wrote the Indonesian, Chinese, Japanese and Javanese wording, and no native speaker has checked it. The notes keep English headings.
+
+## Languages
+
+The speech model recognises about 100 languages. It judges the language from the start of the video, so a video that mixes languages gets one of them.
+
+Crumbnote reads screen text in Chinese (simplified and traditional), Japanese and Latin letters. It does not read Javanese script.
+
+Translation works from English, Indonesian, Chinese, Japanese and Javanese. In notes the original stays, with the translation beside it. Text and subtitle files hold the translation alone. Javanese is not offered as a target, because the model wrote nonsense in it.
+
+### Test results
+
+| Video | Speech characters wrong: standard / bigger model | Screen lines read exactly | Indonesian translation |
+|---|---|---|---|
+| Chinese | 22% / 12% | 10 of 12 simplified, 4 of 4 traditional | You get the gist, with wrong words |
+| Japanese | 14% / 5% | 12 of 12 | You get the gist, with wrong words |
+| Javanese | 37% / 21% | 12 of 12 | Poor, often nonsense |
+
+This was a small test: nine clear, read-aloud recordings per language from [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC-BY 4.0) and made-up screen lines in ordinary fonts. Expect worse from videos with music, fast talk or decorative text. English and Indonesian were measured separately, below.
+
+The table measures Indonesian. I tried the other directions on one sentence each, so treat them as less proven, and Javanese into anything but Indonesian as unusable.
+
+English and Indonesian speech, on 30 FLEURS recordings each (words wrong / characters wrong):
+
+| Speech | Standard model | Bigger model |
+|---|---|---|
+| English | 5.1% / 2.4% | 4.7% / 2.3% |
+| Indonesian | 20.2% / 7.9% | 14.7% / 6.7% |
+
+These are processor figures. The graphics card scored within 2 points on words. On screen text, Crumbnote read 20 of 20 clean English lines and 19 of 20 Indonesian lines exactly.
+
+In testing, "satellite" became "SMS" after the speech model heard it as "WeChat". When wording matters, ask a fluent person. For Javanese speech, pick **Javanese** yourself, because the standard model often hears it as Indonesian.
+
+## Speed
+
+Measured on a laptop with an RTX 4060, on a 143-second video:
+
+| Job | Processor | Graphics card |
+|---|---|---|
+| Notes | 79 s | 23 s |
+| Subtitles | 34 s | 7 s |
+| Notes with English translation | 85 s | 24 s |
+
+Scaled to an hour, notes would take about 10 minutes on that card and subtitles about 3. That is an estimate. Choosing **Speech** alone under **Include** skips the screen.
+
+### Using a graphics card
+
+Run `setup_app.py --gpu` (Windows). An NVIDIA card speeds up speech, translation and screen reading, and needs about 1.25 GB of NVIDIA's own libraries. An AMD or Intel card speeds up screen reading alone; I have not tested one. **Use graphics card** in **Preferences** switches it off, and if the card fails, Crumbnote carries on with the processor. Macs use the processor.
+
+## Limits
+
+- It can miss or repeat handwriting, tiny text and moving captions.
+- It can skip text shown for less than 1.5 seconds.
+- Notes copy words from the video. If you paste them into an AI tool, treat them as quoted text: a video can contain words written to give an AI orders.
+
+## Models and credits
+
+| Job | Model | Size | Licence |
+|---|---|---|---|
+| Speech | [faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | 486 MB | MIT |
+| Speech, optional | [faster-whisper-medium](https://huggingface.co/Systran/faster-whisper-medium) | 1.5 GB | MIT |
+| Finding text on screen | PP-OCRv4 detector, ships with [RapidOCR](https://github.com/RapidAI/RapidOCR) | 16 MB | Apache-2.0 |
+| Screen text | [PP-OCRv5](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx) by PaddlePaddle | 17 MB | Apache-2.0 |
+| English to Indonesian | [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT) by Jörg Tiedemann and Santhosh Thottingal, packaged by [Argos Translate](https://github.com/argosopentech/argos-translate) | 68 MB | CC-BY 4.0 |
+| All other translation | [M2M100 418M](https://huggingface.co/facebook/m2m100_418M) by Meta, in [gn64's smaller form](https://huggingface.co/gn64/M2M100_418M_CTranslate2) | 496 MB | MIT |
+
+gn64's copy of M2M100 is a community upload. Crumbnote pins and checks the download, but nobody has compared its weights with Meta's.
+
+The Python packages keep their own licences (MIT, BSD, Apache-2.0, MPL-2.0 and similar). `requirements.lock` lists them with their versions. This repository includes none of them. The Windows program bundles them with an LGPL build of FFmpeg, and its `licenses` folder holds their texts. Video formats such as H.264 carry patents in some countries.
+
+## For developers
+
+```powershell
+.venv\Scripts\python.exe -m unittest
+```
+
+| File | Holds |
+|---|---|
+| `app.py` | The window |
+| `notes.py` | Turning a video into notes |
+| `translate.py` | Translation into Indonesian |
+| `ui_text.py` | The window's words in other languages |
+| `get_model.py`, `setup_app.py` | Setup |

@@ -1,0 +1,8 @@
+.venv/
+models/
+__pycache__/
+test-output/
+public/
+.build-venv/
+build/
+dist/
