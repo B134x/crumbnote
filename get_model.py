@@ -101,12 +101,19 @@ def get_translator():
     if digest(package, hashlib.sha256()) != TRANSLATOR_SHA256:
         package.unlink()
         sys.exit("The translation model failed its check and was deleted.")
-    (target / "model").mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(package) as archive:
-        for name in TAKEN:
-            (target / name).write_bytes(archive.read("translate-en_id-1_9/" + name))
+    unpack(package, target)
     package.unlink()
     return target
+
+
+def unpack(package, target):
+    """Takes the files out of the package. Each gets its name only once it is whole."""
+    with zipfile.ZipFile(package) as archive:
+        for name in TAKEN:
+            part = target / (name + ".part")
+            part.parent.mkdir(parents=True, exist_ok=True)
+            part.write_bytes(archive.read("translate-en_id-1_9/" + name))
+            part.replace(target / name)
 
 
 def main():

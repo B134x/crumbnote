@@ -81,8 +81,10 @@ def read_settings(folder):
 
 
 def write_settings(folder, settings):
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "settings.json").write_text(json.dumps(settings, indent=1), encoding="utf-8")
+    """Saving is a convenience: Windows can block writing to Documents, and the app must carry on."""
+    with contextlib.suppress(OSError):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "settings.json").write_text(json.dumps(settings, indent=1), encoding="utf-8")
 
 
 def model_command(*names):
@@ -188,14 +190,14 @@ def plain_white(root):
         style.map(name, fieldbackground=[("readonly", fill)], background=[("active", SOFT), ("readonly", fill)],
                   selectbackground=[("readonly", fill)], selectforeground=[("readonly", words)],
                   foreground=[("readonly", words)], bordercolor=[("focus", edge)], lightcolor=[("focus", fill)])
-    # The narrow arrow beside the main button. Its own text is painted out.
+    # The narrow arrow beside the main button. It holds no text: letters would show through the arrow.
     style.configure("Split.TCombobox", padding=(0, 6), foreground="white", fieldbackground="white", background="white",
                     bordercolor=EDGE, lightcolor="white", darkcolor="white", arrowcolor=INK,
                     arrowsize=round(root.winfo_fpixels("1i") / 8))
     style.map("Split.TCombobox", fieldbackground=[("readonly", "white")], background=[("active", SOFT), ("readonly", "white")],
               selectbackground=[("readonly", "white")], selectforeground=[("readonly", "white")],
               foreground=[("readonly", "white")], bordercolor=[("focus", EDGE)], lightcolor=[("focus", "white")])
-    style.layout("Split.TCombobox", [("Combobox.downarrow", {"sticky": "nsew"})])  # the arrow, no empty box
+    style.layout("Split.TCombobox", [("Combobox.downarrow", {"sticky": "nsew"})])  # the arrow, no text space
     for option, value in (("background", "white"), ("selectBackground", SOFT), ("selectForeground", INK)):
         root.option_add("*TCombobox*Listbox." + option, value)
     style.configure("TProgressbar", background=INK, troughcolor=SOFT, bordercolor=EDGE, lightcolor=INK, darkcolor=INK)
@@ -256,7 +258,7 @@ class App:
         self.frame = self.began = self.share = self.about_window = None
         self.bad = False
         self.draw()
-        self.link.trace_add("write", lambda *changes: self.refresh())
+        self.link.trace_add("write", lambda *changes: self.link_typed())
         for choice in (self.language, self.translate_to, self.output, self.keep, self.pictures, self.gpu, self.originals):
             choice.trace_add("write", lambda *changes: self.remember_choices())
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -302,6 +304,7 @@ class App:
 
         above = ttk.Frame(frame)
         above.grid(row=3, column=0, columnspan=2, sticky="ew")
+        ttk.Frame(above, height=1).pack()  # without it Tk keeps the room of whatever was last shown here
         self.picked = ttk.Frame(above)  # the videos still chosen, ready to make something else from
         self.named = ttk.Label(self.picked, wraplength=width - round(40 * self.scale))
         self.named.pack(side="left")
@@ -539,13 +542,15 @@ class App:
         self.remember_choices()
 
     def show_output(self):
-        label, doing, _ = OUTPUTS[self.output.get()]
+        _, doing, _ = OUTPUTS[self.output.get()]
         self.make["text"] = self.t(doing)
         self.formats["values"] = [self.t(OUTPUTS[key][0]) for key in self.offered()]
-        self.formats.set(self.t(label))  # unseen in the narrow box; it marks the line in the list
+        self.formats.set("")
 
     def widen_formats(self):
-        """Just before the list opens, stretches it under the button and the arrow together."""
+        """Just before the list opens: marks the current choice and stretches the list under the button."""
+        self.formats.set(self.t(OUTPUTS[self.output.get()][0]))
+        self.root.after_idle(self.formats.set, "")  # once the list has read it
         wider = self.make.winfo_width()
         ttk.Style(self.root).configure("Split.TCombobox", postoffset=(-wider, 0, wider, 0))
 
@@ -841,6 +846,11 @@ class App:
         history.forget(self.folder)
         self.fill()
         self.tell(lambda: self.t("History cleared. Your files stay."))
+
+    def link_typed(self):
+        if self.link.get().strip():
+            self.videos = []  # the link is what Make notes will use now
+        self.refresh()
 
     def deselect(self):
         self.videos = []

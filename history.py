@@ -1,4 +1,5 @@
 """What was made before: each link or video, and the file made from it."""
+import contextlib
 import json
 import time
 
@@ -12,20 +13,24 @@ def history(folder):
         entries = json.loads(file.read_text(encoding="utf-8"))
         return [e for e in entries if isinstance(e, dict) and isinstance(e.get("link"), str)
                 and isinstance(e.get("notes"), str)]
-    except FileNotFoundError:
+    except OSError:  # not there yet, or not allowed
         return []
     except (ValueError, TypeError):
-        file.replace(folder / "history.damaged.json")
+        with contextlib.suppress(OSError):
+            file.replace(folder / "history.damaged.json")
         return []
 
 
 def remember(folder, link, notes):
-    folder.mkdir(parents=True, exist_ok=True)
-    kept = [e for e in history(folder) if e["link"] != link]
-    kept.insert(0, {"link": link, "notes": str(notes), "when": time.strftime("%Y-%m-%d %H:%M")})
-    (folder / "history.json").write_text(json.dumps(kept[:LIMIT], indent=1), encoding="utf-8")
+    """A history that cannot be saved is left unsaved: the notes themselves are already written."""
+    with contextlib.suppress(OSError):
+        folder.mkdir(parents=True, exist_ok=True)
+        kept = [e for e in history(folder) if e["link"] != link]
+        kept.insert(0, {"link": link, "notes": str(notes), "when": time.strftime("%Y-%m-%d %H:%M")})
+        (folder / "history.json").write_text(json.dumps(kept[:LIMIT], indent=1), encoding="utf-8")
 
 
 def forget(folder):
     """Empties the list. The notes and videos stay."""
-    (folder / "history.json").unlink(missing_ok=True)
+    with contextlib.suppress(OSError):
+        (folder / "history.json").unlink(missing_ok=True)
