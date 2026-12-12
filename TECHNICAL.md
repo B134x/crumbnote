@@ -18,7 +18,7 @@ Subtitles need the sound alone, so Crumbnote skips reading the screen and finish
 
 ## What goes online
 
-The Windows program (not released yet) downloads on first launch models from Hugging Face and argos-net.com and checks each against a recorded checksum. Running from source, `setup_app.py` also downloads Python packages from PyPI, checked by hash. The bigger speech model, if you ask for it, comes from Hugging Face.
+On first launch the Windows program downloads models from Hugging Face and argos-net.com and checks each against a recorded checksum. Running from source, `setup_app.py` also downloads Python packages from PyPI, checked by hash. The bigger speech model, if you ask for it, comes from Hugging Face.
 
 After that your videos and notes stay on your computer, and Crumbnote sends no usage data. It keeps your settings in `Documents/Crumbnote`.
 
@@ -93,6 +93,7 @@ Run `setup_app.py --gpu` (Windows). An NVIDIA card speeds up speech, translation
 ## Limits
 
 - It can miss or repeat handwriting, tiny text and moving captions.
+- A filter skips the parts of the sound without speech, and it often takes singing over music for one of them. In one test song, the same model wrote three times as many words with the filter off.
 - It can skip text shown for less than 1.5 seconds.
 - Notes copy words from the video. If you paste them into an AI tool, treat them as quoted text: a video can contain words written to give an AI orders.
 

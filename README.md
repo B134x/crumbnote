@@ -9,6 +9,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="Licence: MIT"></a>
   <img src="https://img.shields.io/badge/python-3.12-blue" alt="Python 3.12">
   <img src="https://img.shields.io/badge/runs-offline-blue" alt="Runs offline once set up">
+  <a href="https://github.com/B134x/crumbnote/releases/latest"><img src="https://img.shields.io/github/v/release/B134x/crumbnote" alt="Latest release"></a>
+  <a href="https://github.com/B134x/crumbnote/releases"><img src="https://img.shields.io/github/downloads/B134x/crumbnote/total" alt="Downloads"></a>
 </p>
 
 Crumbnote writes down what people say in a video and what its screen shows, with a picture of each screen. It can save the words as notes, plain text or subtitles, and translate them. It runs on your computer, costs nothing and needs no account.
@@ -40,16 +42,19 @@ On screen:
 
 ## Run it
 
-A ready-made Windows program is not released yet. For now, run it from source: download this repository (**Code**, then **Download ZIP**), unzip it and follow your row.
+On Windows, the ready-made program is the short way. To run from source instead, download this repository (**Code**, then **Download ZIP**), unzip it and follow your row.
 
 | System | Install first | Set up (once) | Open |
 |---|---|---|---|
+| **Windows program** | Nothing | Unzip the [latest release](https://github.com/B134x/crumbnote/releases/latest) into a folder of your own | `Crumbnote.exe` |
 | Windows | [Python 3.12](https://www.python.org/downloads/), then `winget install ffmpeg` | `py -3.12 setup_app.py` | `Crumbnote.bat` |
 | Windows with a graphics card | The same | `py -3.12 setup_app.py --gpu` | `Crumbnote.bat` |
 | Mac | `brew install python@3.12 python-tk@3.12 ffmpeg` | `python3.12 setup_app.py` | `Crumbnote.command` |
 | Linux | `python3.12`, `python3-tk`, `ffmpeg` | `python3.12 setup_app.py` | `./Crumbnote.command` |
 
-Setup downloads about 1.1 GB of models. `--gpu` adds about 1.3 GB for an NVIDIA card, which makes it several times faster.
+The program asks to download about 1.1 GB of models on first launch, and setup from source downloads them too. The program is not signed, so Windows may say it protected your PC: if you got it from the release page, choose **More info**, then **Run anyway**.
+
+`--gpu` adds about 1.3 GB for an NVIDIA card, which makes it several times faster.
 
 I use the app on Windows. The automated tests also run on Mac and Linux, but nobody has used the window there.
 
@@ -72,6 +77,7 @@ The arrow in the bottom right corner opens the language, **Translate to** and **
 - Check translations before you rely on them. Javanese comes out poorly.
 - It writes down what it hears and sees. It does not summarise.
 - It can miss handwriting, tiny text and captions that change fast.
+- It can skip words sung over music.
 - Use videos you have the right to use.
 
 ## More
