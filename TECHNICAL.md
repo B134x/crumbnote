@@ -49,7 +49,7 @@ The speech model recognises about 100 languages. It judges the language from the
 
 Crumbnote reads screen text in Chinese (simplified and traditional), Japanese and Latin letters. It does not read Javanese script.
 
-Translation works from English, Indonesian, Chinese, Japanese and Javanese. In notes the original stays, with the translation beside it. Text and subtitle files hold the translation alone. Javanese is not offered as a target, because the model wrote nonsense in it.
+Translation works from English, Indonesian, Chinese, Japanese and Javanese. Notes, text and subtitle files keep the original with the translation, unless you untick **Keep original**. A subtitle then shows the original above its translation. Javanese is not offered as a target, because the model wrote nonsense in it.
 
 ### Test results
 

@@ -225,6 +225,29 @@ class Originals(unittest.TestCase):
         self.assertFalse("Hello" in page or "Login rules" in page or "*ID:*" in page)
 
 
+class BothLanguages(unittest.TestCase):
+    said = [(0, "Halo semua", 2), (2, "Server", 3)]
+    other = {"Halo semua": "Hello everyone", "Server": "Server"}
+
+    def test_text_keeps_the_original_with_the_translation_under_it(self):
+        screens = [({"time": 0, "lines": ["Aturan masuk"]}, None)]
+        self.assertEqual(notes.plain_text(self.said, screens, {**self.other, "Aturan masuk": "Login rules"}, originals=True),
+                         "Halo semua\nHello everyone\n\nServer\n\nAturan masuk\nLogin rules\n")
+
+    def test_a_subtitle_shows_both_and_an_unchanged_line_once(self):
+        self.assertEqual(notes.subtitles(self.said, self.other, originals=True),
+                         "1\n00:00:00,000 --> 00:00:02,000\nHalo semua\nHello everyone\n\n"
+                         "2\n00:00:02,000 --> 00:00:03,000\nServer\n")
+
+    def test_long_lines_stay_two_rows_a_language_and_lose_no_words(self):
+        said, other = " ".join(["satu"] * 40), " ".join(["one"] * 25)
+        page = notes.subtitles([(0, said, 9)], {said: other}, originals=True)
+        blocks = [block.split("\n")[2:] for block in page.strip().split("\n\n")]
+        self.assertTrue(all(len(rows) <= 4 and all(len(row) <= 42 for row in rows) for rows in blocks))
+        self.assertEqual(page.count("satu"), 40)
+        self.assertGreaterEqual(page.count("one"), 25)
+
+
 class Lists(unittest.TestCase):
     def test_a_line_from_the_screen_cannot_start_a_list_of_its_own(self):
         for line, written in [("1. Check the owner", "1\\. Check the owner"), ("2) Again", "2\\) Again"),
@@ -250,7 +273,7 @@ class CardFailures(unittest.TestCase):
                     mock.patch.object(notes, "find_libraries"), \
                     mock.patch.object(notes.translate, "translate", translate), \
                     mock.patch.object(Path, "is_file", return_value=True):
-                made = notes.make_notes(video, target="id", include=("said",), output="txt", gpu=True)
+                made = notes.make_notes(video, target="id", include=("said",), output="txt", gpu=True, originals=False)
             self.assertEqual((tried, made.read_text(encoding="utf-8")), (["cuda", "cpu"], "halo\n"))
 
     def test_screen_reading_moves_to_the_processor_when_the_card_fails(self):

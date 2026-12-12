@@ -215,14 +215,20 @@ def build(name, speech, screens, translated=None, remark="", heard="", target="i
     return "\n".join(page)
 
 
-def plain_text(speech, screens, translated):
-    """The words alone: what is said, then what is on screen. A translated line replaces its original."""
-    lines = [translated.get(text, text) for _, text, *_ in speech]
+def plain_text(speech, screens, translated, originals=False):
+    """The words alone: what is said, then what is on screen. A translation takes each line's place, or
+    goes under it when the originals are kept, with a blank line between pairs."""
+    def entry(line):
+        other = translated.get(line, line)
+        return f"{line}\n{other}" if originals and other != line else other
+
     seen, shown = [], set()
     for look, _ in screens:
-        seen += [translated.get(line, line) for line in look["lines"] if line not in shown]
+        seen += [line for line in look["lines"] if line not in shown]
         shown = set(look["lines"])
-    return "\n".join(lines + ([""] if lines and seen else []) + seen) + "\n"
+    between = "\n\n" if originals and translated else "\n"
+    parts = [between.join(map(entry, lines)) for lines in ([text for _, text, *_ in speech], seen)]
+    return "\n\n".join(part for part in parts if part) + "\n"
 
 
 def cue_time(seconds):
@@ -230,16 +236,24 @@ def cue_time(seconds):
     return f"{whole // 3600:02d}:{whole // 60 % 60:02d}:{whole % 60:02d},{thousandths:03d}"
 
 
-def subtitles(speech, translated):
-    """SubRip (.srt) text. A long line becomes several subtitles that share its time by length."""
+def subtitle_pieces(text):
+    """text cut into pieces of up to two rows each, as a subtitle shows them."""
+    text = " ".join(text.split()).replace("-->", "→")
+    # Chinese and Japanese letters are about twice as wide and have no spaces to break at.
+    rows = textwrap.wrap(text, 20 if re.search(f"[{UNSPACED}]", text) else 42)
+    return ["\n".join(rows[i:i + 2]) for i in range(0, len(rows), 2)]
+
+
+def subtitles(speech, translated, originals=False):
+    """SubRip (.srt) text. A long line becomes several subtitles that share its time by length. With the
+    originals kept, each subtitle shows the original above its translation."""
     cues = []
     for start, text, end in speech:
-        text = " ".join(translated.get(text, text).split()).replace("-->", "→")
-        # Chinese and Japanese letters are about twice as wide and have no spaces to break at.
-        wide = bool(re.search(f"[{UNSPACED}]", text))
-        row = 20 if wide else 42
-        rows = textwrap.wrap(text, row)
-        pieces = ["\n".join(rows[i:i + 2]) for i in range(0, len(rows), 2)]
+        other = translated.get(text, text)
+        versions = [subtitle_pieces(v) for v in ([text, other] if originals and other != text else [other])]
+        versions = [pieces for pieces in versions if pieces]
+        # The languages move in step; when one runs out first, its last piece stays up.
+        pieces = ["\n".join(v[min(i, len(v) - 1)] for v in versions) for i in range(max(map(len, versions), default=0))]
         total, passed = sum(map(len, pieces)), 0
         for piece in pieces:
             begins = start + (end - start) * passed / total
@@ -424,8 +438,8 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
         check(stop)  # the last moment to stop: from here the file is written
         if output != "md":
             path = free_path(video, target if translated else "", f".{output}", into)
-            page = (subtitles(speech, translated) if output == "srt" else
-                    plain_text(speech, [(look, None) for look in screens], translated))
+            page = (subtitles(speech, translated, originals) if output == "srt" else
+                    plain_text(speech, [(look, None) for look in screens], translated, originals))
             path.write_text(page, encoding="utf-8")
             return path
         name = free_name(video, into)

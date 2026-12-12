@@ -34,6 +34,14 @@ class Splitting(unittest.TestCase):
         self.assertFalse(translate.worth_it("第 3"))
 
 
+class Apostrophes(unittest.TestCase):
+    def test_a_contraction_comes_back_in_one_piece(self):
+        self.assertEqual(translate.join(["I", "&apos;m", "asking", "why"]), "I'm asking why")
+        self.assertEqual(translate.join(["I", "&apos;", "m", "here"]), "I'm here")
+        self.assertEqual(translate.join(["don", "&apos;t"]), "don't")
+        self.assertEqual(translate.join(["the", "&apos;", "rules", "&apos;"]), "the ' rules '")
+
+
 class Sources(unittest.TestCase):
     def test_the_letters_show_chinese_and_japanese(self):
         self.assertEqual(translate.source_of("ログイン画面", "en"), "ja")

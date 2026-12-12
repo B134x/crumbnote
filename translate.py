@@ -47,6 +47,7 @@ def words_of(sentence):
 def join(tokens):
     text = html.unescape(" ".join(tokens)).replace(" @-@ ", "-")
     text = re.sub(r"\s+([.,!?;:%)\]])", r"\1", text)
+    text = re.sub(r"(?<=\w) ' ?(s|m|re|ve|ll|d|t)\b", r"'\1", text)  # I 'm -> I'm
     return re.sub(r"([(\[])\s+", r"\1", text).strip()
 
 
