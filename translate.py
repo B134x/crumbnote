@@ -87,7 +87,7 @@ def translate(speech, screen, spoken, target="id", folders=(MODEL, MANY), device
     others = {line: source for line, source in wanted.items() if line not in english and worth_it(line)}
     if others:
         done.update(ManyTranslator(folders[1], device)(others, target))
-    return done
+    return {line: other for line, other in done.items() if other}  # nothing back leaves the line as it was
 
 
 class Translator:

@@ -59,7 +59,7 @@ Translation works from English, Indonesian, Chinese, Japanese and Javanese. Note
 | Japanese | 14% / 5% | 12 of 12 | You get the gist, with wrong words |
 | Javanese | 37% / 21% | 12 of 12 | Poor, often nonsense |
 
-This was a small test: nine clear, read-aloud recordings per language from [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC-BY 4.0) and made-up screen lines in ordinary fonts. Expect worse from videos with music, fast talk or decorative text. English and Indonesian were measured separately, below.
+The Chinese, Japanese and Javanese speech figures date from before Crumbnote listened to all of the sound. This was a small test: nine clear, read-aloud recordings per language from [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC-BY 4.0) and made-up screen lines in ordinary fonts. Expect worse from videos with music, fast talk or decorative text. English and Indonesian were measured separately, below.
 
 The table measures Indonesian. I tried the other directions on one sentence each, so treat them as less proven, and Javanese into anything but Indonesian as unusable.
 
@@ -67,8 +67,8 @@ English and Indonesian speech, on 30 FLEURS recordings each (words wrong / chara
 
 | Speech | Standard model | Bigger model |
 |---|---|---|
-| English | 5.1% / 2.4% | 4.7% / 2.3% |
-| Indonesian | 20.2% / 7.9% | 14.7% / 6.7% |
+| English | 4.7% / 2.0% | 3.7% / 1.8% |
+| Indonesian | 21.3% / 8.8% | 14.1% / 6.8% |
 
 These are processor figures. The graphics card scored within 2 points on words. On screen text, Crumbnote read 20 of 20 clean English lines and 19 of 20 Indonesian lines exactly.
 
@@ -93,7 +93,7 @@ Run `setup_app.py --gpu` (Windows). An NVIDIA card speeds up speech, translation
 ## Limits
 
 - It can miss or repeat handwriting, tiny text and moving captions.
-- A filter skips the parts of the sound without speech, and it often takes singing over music for one of them. In one test song, the same model wrote three times as many words with the filter off.
+- Crumbnote listens to all of the sound, so it catches most singing. Where nobody speaks, it can still write a stray word.
 - It can skip text shown for less than 1.5 seconds.
 - Notes copy words from the video. If you paste them into an AI tool, treat them as quoted text: a video can contain words written to give an AI orders.
 

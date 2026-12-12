@@ -84,7 +84,7 @@ TEXT = {
                                   "Mengubah video menjadi catatan."),
     "How it works": ("工作原理", "仕組み", "Cara kerjane", "Cara kerja"),
     "Licences": ("许可证", "ライセンス", "Lisensi", "Lisensi"),
-    "Project page": ("项目页面", "プロジェクトページ", "Kaca proyek", "Halaman proyek"),
+    "GitHub": ("GitHub", "GitHub", "GitHub", "GitHub"),
     "Reading the screen ({} of {})": (
         "正在读取画面（{}/{}）",
         "画面を読み取っています（{}/{}）",

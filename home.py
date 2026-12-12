@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-VERSION = "0.1.0"
-PAGE = None  # the public project page, once there is one
+VERSION = "0.1.1"
+PAGE = "https://github.com/B134x/crumbnote"
 FROZEN = getattr(sys, "frozen", False)
 HOME = Path(sys.executable if FROZEN else __file__).resolve().parent

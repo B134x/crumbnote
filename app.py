@@ -134,7 +134,7 @@ def about_links(folder, page=home.PAGE):
         return next((folder / name for name in names if (folder / name).exists()), None)
 
     links_to = [("How it works", first("TECHNICAL.md", "share/TECHNICAL.md")),
-                ("Licences", first("licenses", "LICENSE")), ("Project page", page)]
+                ("Licences", first("licenses", "LICENSE")), ("GitHub", page)]
     return [(label, target) for label, target in links_to if target]
 
 
@@ -197,7 +197,7 @@ def plain_white(root):
     style.map("Split.TCombobox", fieldbackground=[("readonly", "white")], background=[("active", SOFT), ("readonly", "white")],
               selectbackground=[("readonly", "white")], selectforeground=[("readonly", "white")],
               foreground=[("readonly", "white")], bordercolor=[("focus", EDGE)], lightcolor=[("focus", "white")])
-    style.layout("Split.TCombobox", [("Combobox.downarrow", {"sticky": "nsew"})])  # the arrow, no text space
+    style.layout("Split.TCombobox", [("Combobox.downarrow", {"sticky": "nsew"})])
     for option, value in (("background", "white"), ("selectBackground", SOFT), ("selectForeground", INK)):
         root.option_add("*TCombobox*Listbox." + option, value)
     style.configure("TProgressbar", background=INK, troughcolor=SOFT, bordercolor=EDGE, lightcolor=INK, darkcolor=INK)
@@ -720,7 +720,6 @@ class App:
         for label, target in about_links(home.HOME):
             command = (lambda target=target: webbrowser.open(target) if isinstance(target, str) else open_path(target))
             ttk.Button(row, text=self.t(label), command=command).pack(side="left", padx=(0, 8))
-        ttk.Button(row, text="GitHub", command=lambda: webbrowser.open("https://github.com/B134x")).pack(side="left")
         ttk.Label(body, text=self.t("Check notes and translations before you rely on them. Use only videos you have "
                                     "the right to use. No warranty."), style="Quiet.TLabel",
                   wraplength=round(320 * self.scale), justify="center", anchor="center").grid(

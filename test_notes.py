@@ -208,7 +208,8 @@ class Graphics(unittest.TestCase):
             tried.append(device)
             if device == "cuda":
                 raise RuntimeError("no card")
-            return mock.Mock(**{"transcribe.return_value": ([], mock.Mock(language="en"))})
+            return mock.Mock(**{"transcribe.return_value": ([], mock.Mock(language="en")),
+                                "detect_language.return_value": ("en", 1.0, [])})
 
         sound = mock.Mock(stdout="audio", returncode=0)
         with mock.patch("faster_whisper.WhisperModel", model), mock.patch.object(notes, "run", return_value=sound), \
@@ -223,6 +224,32 @@ class Originals(unittest.TestCase):
         page = notes.build("a", [(0, "Hello", 1)], screens, {"Hello": "Halo", "Login rules": "Aturan"}, originals=False)
         self.assertTrue("Halo" in page and "Aturan" in page)
         self.assertFalse("Hello" in page or "Login rules" in page or "*ID:*" in page)
+
+
+class Singing(unittest.TestCase):
+    def test_everything_is_listened_to_and_only_doubtful_noise_is_dropped(self):
+        asked = {}
+
+        def piece(text, no_speech, sureness):
+            words = [mock.Mock(start=20, end=21), mock.Mock(start=21, end=22)]  # the piece itself claims 0 to 30
+            return mock.Mock(text=text, start=0, end=30, words=words, no_speech_prob=no_speech, avg_logprob=sureness)
+
+        pieces = [piece("sung over music", 0.83, -0.9), piece("quiet but clear", 0.95, -0.2), piece("made up", 0.95, -0.9)]
+        model = mock.Mock()
+        model.detect_language.return_value = ("id", 0.9, [])
+
+        def transcribe(audio, **options):
+            asked.update(options)
+            return pieces, mock.Mock(language=options["language"])
+
+        model.transcribe = transcribe
+        sound = mock.Mock(stdout="audio", returncode=0)
+        with mock.patch("faster_whisper.WhisperModel", return_value=model), \
+                mock.patch.object(notes, "run", return_value=sound), mock.patch.object(notes, "samples"):
+            speech, language = notes.listen(Path("a.mp4"), ".")
+        self.assertEqual([text for _, text, _ in speech], ["sung over music", "quiet but clear"])
+        self.assertEqual({(start, end) for start, _, end in speech}, {(20, 22)})  # timed by the words
+        self.assertEqual((asked["vad_filter"], asked["language"], language), (False, "id", "id"))
 
 
 class BothLanguages(unittest.TestCase):
@@ -246,6 +273,11 @@ class BothLanguages(unittest.TestCase):
         self.assertTrue(all(len(rows) <= 4 and all(len(row) <= 42 for row in rows) for rows in blocks))
         self.assertEqual(page.count("satu"), 40)
         self.assertGreaterEqual(page.count("one"), 25)
+
+
+class Spacing(unittest.TestCase):
+    def test_text_is_not_spaced_out_when_no_line_changed(self):
+        self.assertEqual(notes.plain_text([(0, "a", 1), (1, "b", 2)], [], {"a": "a"}, originals=True), "a\nb\n")
 
 
 class Lists(unittest.TestCase):

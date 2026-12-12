@@ -42,6 +42,13 @@ class Apostrophes(unittest.TestCase):
         self.assertEqual(translate.join(["the", "&apos;", "rules", "&apos;"]), "the ' rules '")
 
 
+class Empty(unittest.TestCase):
+    def test_a_line_the_model_returns_nothing_for_keeps_its_own_words(self):
+        with mock.patch.object(translate, "ManyTranslator") as many:
+            many.return_value.return_value = {"Halo semua": "", "Apa kabar": "How are you"}
+            self.assertEqual(translate.translate(["Halo semua", "Apa kabar"], [], "id", "en"), {"Apa kabar": "How are you"})
+
+
 class Sources(unittest.TestCase):
     def test_the_letters_show_chinese_and_japanese(self):
         self.assertEqual(translate.source_of("ログイン画面", "en"), "ja")

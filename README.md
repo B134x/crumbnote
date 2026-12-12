@@ -77,7 +77,7 @@ The arrow in the bottom right corner opens the language, **Translate to** and **
 - Check translations before you rely on them. Javanese comes out poorly.
 - It writes down what it hears and sees. It does not summarise.
 - It can miss handwriting, tiny text and captions that change fast.
-- It can skip words sung over music.
+- Singing comes out less reliably than talking.
 - Use videos you have the right to use.
 
 ## More

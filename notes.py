@@ -226,7 +226,8 @@ def plain_text(speech, screens, translated, originals=False):
     for look, _ in screens:
         seen += [line for line in look["lines"] if line not in shown]
         shown = set(look["lines"])
-    between = "\n\n" if originals and translated else "\n"
+    changed = any(line != other for line, other in translated.items())
+    between = "\n\n" if originals and changed else "\n"
     parts = [between.join(map(entry, lines)) for lines in ([text for _, text, *_ in speech], seen)]
     return "\n\n".join(part for part in parts if part) + "\n"
 
@@ -305,6 +306,11 @@ def samples(sound):
         return numpy.frombuffer(file.readframes(file.getnframes()), numpy.int16).astype(numpy.float32) / 32768
 
 
+def made_up(part):
+    """The model's own doubt: probably not speech, and unsure of the words. Silence and music draw these."""
+    return part.no_speech_prob > 0.85 and part.avg_logprob < -0.4
+
+
 def listen(video, work, language=None, folder=MODEL, stop=None, gpu=False, slower=lambda: None,
            heard_up_to=lambda percent: None):
     """Returns the spoken lines and the language they are in. Give language to skip the guessing."""
@@ -323,13 +329,19 @@ def listen(video, work, language=None, folder=MODEL, stop=None, gpu=False, slowe
     for device, kind in ([("cuda", "int8_float16")] if gpu else []) + [("cpu", "int8")]:
         try:
             model = WhisperModel(str(folder), device=device, compute_type=kind, local_files_only=True)
-            parts, heard = model.transcribe(audio, language=language, vad_filter=True)
+            # The language is judged on the parts that are plainly speech, so a silent or musical start does not
+            # decide it. The words are then taken from all the sound: a speech filter drops most singing.
+            spoken = language or model.detect_language(audio, vad_filter=True)[0]
+            # Word times are needed too: without the filter a line can claim to start in the silence before it.
+            parts, heard = model.transcribe(audio, language=spoken, vad_filter=False, word_timestamps=True,
+                                            condition_on_previous_text=False)  # or it can loop on a phrase
             speech = []
             for part in parts:  # worked out one at a time, so Cancel can come between them
                 check(stop)
                 heard_up_to(min(100, int(100 * part.end / max(len(audio) / 16000, 1))))
-                if part.text.strip():
-                    speech.append((part.start, part.text.strip(), part.end))
+                if part.text.strip() and not made_up(part):
+                    start, end = (part.words[0].start, part.words[-1].end) if part.words else (part.start, part.end)
+                    speech.append((start, part.text.strip(), end))
             return speech, heard.language if speech else None
         except RuntimeError:  # a missing library, an old driver or too little memory on the card
             if device == "cpu":

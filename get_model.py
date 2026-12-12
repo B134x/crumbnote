@@ -30,7 +30,7 @@ BETTER = ("medium", "Systran/faster-whisper-medium", "08e178d48790749d25932bbc08
 SCREEN = ("ocr", "PaddlePaddle/PP-OCRv5_mobile_rec_onnx", "ed152b8b495f84de93cda5709d768548a9127622",
           {"inference.onnx": "da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092",
            "inference.yml": "176f6d552a120e6fa0a812089fb36c1bb983ce28"})
-# Chinese, Japanese and Javanese to Indonesian: M2M100 418M (Meta, MIT), in a smaller form that
+# Every translation but English to Indonesian: M2M100 418M (Meta, MIT), in a smaller form that
 # a Hugging Face user made. It is not Meta's own upload.
 MANY = ("m2m100", "gn64/M2M100_418M_CTranslate2", "18e406c615ef2991fa74d53734bf66b0a6b10cb4",
         {"model.bin": "a1826980fc5c037e69c7ac94fcb56c03001a66f380eb71863cc0a3879e71421b",
@@ -125,7 +125,7 @@ def main():
     write_letters(screen)
     print("Screen text model ready and checked:", screen)
     print("English translation model ready and checked:", get_translator())
-    print("Chinese, Japanese and Javanese translation model ready and checked:", get(*MANY))
+    print("Many-language translation model ready and checked:", get(*MANY))
     (MODELS / "checked").write_text("Every model passed its check.\n", encoding="utf-8")
 
 
