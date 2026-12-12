@@ -65,7 +65,7 @@ The arrow in the bottom right corner opens the language, **Translate to** and **
 
 ## How it works
 
-![A video is listened to and its screen read, then translated if asked, and saved as notes, text or subtitles](images/how-it-works.svg)
+![A video is listened to and its screen read, then saved as a file, with or without translation](images/how-it-works.svg)
 
 ## Good to know
 
