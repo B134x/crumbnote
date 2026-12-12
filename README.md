@@ -1,58 +1,76 @@
-<p align="center"><img src="assets/logo.png" width="96" alt="A slice of bread with a bite out of it"></p>
+<p align="center"><img src="images/hero.svg" width="100%" alt="Crumbnote: turns a video into notes you can read and search"></p>
 
-<h1 align="center">Crumbnote</h1>
+<p align="center">
+  <a href="https://github.com/B134x/crumbnote/actions/workflows/tests.yml"><img src="https://github.com/B134x/crumbnote/actions/workflows/tests.yml/badge.svg" alt="Test status"></a>
+</p>
 
-<p align="center">Turns a video into notes you can read and search.</p>
+Crumbnote writes down what people say in a video and what its screen shows, with a picture of each screen. It can save the words as notes, plain text or subtitles, and translate them. It runs on your computer, costs nothing and needs no account.
 
-![The Crumbnote window, closed on the left and with its options open on the right](images/app.png)
-
-Crumbnote writes down what people say and what the screen shows, with a picture of each screen. It works on videos saved on your computer. It can also make subtitles and translate them. It is free, needs no account and does not summarise.
-
-## Set up
-
-On Windows:
-
-1. Download **Crumbnote-windows.zip** from this page's **Releases**.
-2. Unzip it into a folder of your own, such as Documents.
-3. Open **Crumbnote.exe**. On first launch it asks to download 1.1 GB of models. If you cancel, **Download models** brings it back.
-
-The program is not signed, so Windows may say it protected your PC. If you got the file from this page, choose **More info**, then **Run anyway**.
-
-On a graphics card, screen reading speeds up by itself. Speech stays on the processor; run from source for NVIDIA speech.
-
-### Run from source (Mac, Linux, or NVIDIA speech)
-
-You need Python 3.12 and ffmpeg (Mac: `brew install python@3.12 python-tk@3.12 ffmpeg`). Download this repository, then run `python3.12 setup_app.py` (Windows: `py -3.12 setup_app.py --gpu`) and open **Crumbnote.command** or **Crumbnote.bat**. I have tested Windows only.
-
-## Use
-
-Select **Choose video…**, then **Make notes**, then **Open file**. The file appears beside your video. The small arrow next to **Make notes** switches to plain text or subtitles.
-
-The arrow in the bottom corner opens the video language, **Translate to** and **Preferences**.
+![The Crumbnote window after making notes, closed on the left and with its options open on the right](images/app.png)
 
 ## What you get
 
-A Markdown file and a folder of pictures. A shortened example:
+This came out of a short video made for this page. See the [whole notes file](examples/lesson.md) and its [Indonesian subtitles](examples/lesson.id.srt).
 
-```markdown
-# lecture
+<table>
+<tr><th width="50%">A screen in the video</th><th width="50%">What Crumbnote wrote</th></tr>
+<tr>
+<td><img src="images/example-screen.png" alt="A slide titled Check the owner, with two lines of text"></td>
+<td>
 
-## What's said
+**0:00** Today we look at how to keep a small web app safe.
 
-**0:02** Always check who owns a record.
+**0:03** First, check who owns every record.
 
-## What's on screen
+On screen:
+- 1. Check the owner
+- Every record belongs to someone.
+- Ask who, on every request.
 
-### 0:00
+</td>
+</tr>
+</table>
 
-- Check the owner on every request
+## Run it
 
-![screen at 0:00](lecture-frames/0-00.jpg)
-```
+A ready-made Windows program is not released yet. For now, run it from source: download this repository (**Code**, then **Download ZIP**), unzip it and follow your row.
 
-Check translations before you rely on them. Javanese comes out poorly.
+| System | Install first | Set up (once) | Open |
+|---|---|---|---|
+| Windows | [Python 3.12](https://www.python.org/downloads/), then `winget install ffmpeg` | `py -3.12 setup_app.py` | `Crumbnote.bat` |
+| Windows with a graphics card | The same | `py -3.12 setup_app.py --gpu` | `Crumbnote.bat` |
+| Mac | `brew install python@3.12 python-tk@3.12 ffmpeg` | `python3.12 setup_app.py` | `Crumbnote.command` |
+| Linux | `python3.12`, `python3-tk`, `ffmpeg` | `python3.12 setup_app.py` | `./Crumbnote.command` |
+
+Setup downloads about 1.1 GB of models. `--gpu` adds about 1.3 GB for an NVIDIA card, which makes it several times faster.
+
+I use the app on Windows. The automated tests also run on Mac and Linux, but nobody has used the window there.
+
+## Use it
+
+1. Select **Choose video…** and pick a video.
+2. Select **Make notes**. The small arrow beside it switches to plain text or subtitles.
+3. Select **Open file**. The video stays chosen, so you can change a setting and make another file.
+
+The arrow in the bottom right corner opens the language, **Translate to** and **Preferences**. The ⓘ in the bottom left shows the version and links.
+
+![Preferences with Advanced open, and the About window](images/settings.png)
+
+## How it works
+
+![A video is listened to and its screen read, then translated if asked, and saved as notes, text or subtitles](images/how-it-works.svg)
+
+## Good to know
+
+- Check translations before you rely on them. Javanese comes out poorly.
+- It writes down what it hears and sees. It does not summarise.
+- It can miss handwriting, tiny text and captions that change fast.
+- Use videos you have the right to use.
 
 ## More
 
-- [Technical notes](TECHNICAL.md): how it works, languages, test results, models and privacy
-- [Licence](LICENSE): MIT
+| Page | What is in it |
+|---|---|
+| [Technical notes](TECHNICAL.md) | Languages, accuracy, speed, models and privacy |
+| [Security](SECURITY.md) | How to report a problem |
+| [Licence](LICENSE) | MIT |

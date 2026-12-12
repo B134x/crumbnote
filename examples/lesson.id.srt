@@ -1,0 +1,18 @@
+1
+00:00:00,000 --> 00:00:03,600
+Hari ini kita melihat bagaimana cara
+menjaga aplikasi web kecil tetap aman.
+
+2
+00:00:03,600 --> 00:00:07,520
+Pertama, periksa siapa yang memiliki
+setiap catatan.
+
+3
+00:00:07,520 --> 00:00:11,360
+Kedua, jangan pernah percaya apa yang
+peramban kirim padamu.
+
+4
+00:00:11,360 --> 00:00:12,720
+Periksa lagi di server.

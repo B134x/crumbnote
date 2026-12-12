@@ -18,7 +18,7 @@ Subtitles need the sound alone, so Crumbnote skips reading the screen and finish
 
 ## What goes online
 
-On first launch the Windows program downloads models from Hugging Face and argos-net.com and checks each against a recorded checksum. Running from source, `setup_app.py` also downloads Python packages from PyPI, checked by hash. The bigger speech model, if you ask for it, comes from Hugging Face.
+The Windows program (not released yet) downloads on first launch models from Hugging Face and argos-net.com and checks each against a recorded checksum. Running from source, `setup_app.py` also downloads Python packages from PyPI, checked by hash. The bigger speech model, if you ask for it, comes from Hugging Face.
 
 After that your videos and notes stay on your computer, and Crumbnote sends no usage data. It keeps your settings in `Documents/Crumbnote`.
 
@@ -29,7 +29,7 @@ Video language and Translate to sit behind the arrow in the corner. The rest is 
 | In the window | What it does |
 |---|---|
 | Video language | Detects the language, or takes the one you pick |
-| Translate to | None, English, Indonesian, Chinese or Japanese |
+| Translate to | None, English, Indonesian, Chinese or Japanese. Untick **Keep original** for the translation alone |
 | Save as | The kinds of file the small arrow offers |
 | Include | Speech, screen text or both, in notes and text files |
 | Use graphics card | See Speed below |
@@ -121,6 +121,7 @@ The Python packages keep their own licences (MIT, BSD, Apache-2.0, MPL-2.0 and s
 |---|---|
 | `app.py` | The window |
 | `notes.py` | Turning a video into notes |
+| `history.py`, `home.py` | What was made before, and where the app's files are |
 | `translate.py` | Translation into Indonesian |
 | `ui_text.py` | The window's words in other languages |
 | `get_model.py`, `setup_app.py` | Setup |
