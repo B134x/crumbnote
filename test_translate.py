@@ -1,0 +1,94 @@
+"""What gets translated, and how words are split for the model. Run: python -m unittest"""
+import unittest
+from unittest import mock
+
+import notes
+import translate
+from test_notes import screen
+
+
+class Splitting(unittest.TestCase):
+    def test_words_are_split_by_the_learned_merges_in_their_order(self):
+        ranks = translate.read_codes("#version: 0.2\nl o\nlo w</w>\ne r</w>\n")
+        self.assertEqual(translate.split_word("low", ranks), ["low"])
+        self.assertEqual(translate.split_word("lower", ranks), ["lo@@", "w@@", "er"])
+
+    def test_punctuation_stands_alone_and_comes_back_together(self):
+        self.assertEqual(translate.words_of("Don't stop, now."), ["Don", "&apos;t", "stop", ",", "now", "."])
+        self.assertEqual(translate.join(["Jangan", "berhenti", ",", "sekarang", "."]), "Jangan berhenti, sekarang.")
+
+    def test_hyphens_go_in_and_come_out_the_way_the_model_writes_them(self):
+        self.assertEqual(translate.words_of("vibe-coded"), ["vibe", "@-@", "coded"])
+        self.assertEqual(translate.join(["router", "@-@", "mu", "."]), "router-mu.")
+
+    def test_code_and_single_words_are_left_as_they_are(self):
+        for line in ["GET /invoices/1042", "AND user_id = current_user", "Server", "200"]:
+            with self.subTest(line=line):
+                self.assertFalse(translate.worth_it(line))
+        self.assertTrue(translate.worth_it("Check the owner on every endpoint"))
+
+    def test_chinese_and_japanese_need_no_spaces_to_count(self):
+        for line in ["请检查登录规则", "ログイン", "GET請求の規則"]:
+            with self.subTest(line=line):
+                self.assertTrue(translate.worth_it(line))
+        self.assertFalse(translate.worth_it("第 3"))
+
+
+class Sources(unittest.TestCase):
+    def test_the_letters_show_chinese_and_japanese(self):
+        self.assertEqual(translate.source_of("ログイン画面", "en"), "ja")
+        self.assertEqual(translate.source_of("登录规则", "en"), "zh")
+        self.assertEqual(translate.source_of("登録", "ja"), "ja")
+
+    def test_latin_letters_follow_the_speech(self):
+        self.assertEqual(translate.source_of("Priksa aturan mlebu", "jw"), "jv")
+        self.assertEqual(translate.source_of("Login rules", "ja"), "en")
+        self.assertEqual(translate.source_of("Login rules", None), "en")
+        self.assertEqual(translate.source_of("Aturan masuk", "id"), "id")
+
+    def test_each_line_goes_to_the_translator_for_its_language(self):
+        english, many = mock.MagicMock(), mock.MagicMock()
+        english.return_value.return_value = {"Login rules": "Aturan masuk"}
+        many.return_value.return_value = {"こんにちは": "Halo"}
+        with mock.patch.object(translate, "Translator", english), mock.patch.object(translate, "ManyTranslator", many):
+            done = translate.translate(["こんにちは"], ["Login rules", "登録画面", "OK"], "ja")
+        self.assertEqual(done, {"Login rules": "Aturan masuk", "こんにちは": "Halo"})
+        english.return_value.assert_called_once_with(["Login rules", "OK"])
+        many.return_value.assert_called_once_with({"こんにちは": "ja", "登録画面": "ja"}, "id")
+
+    def test_an_indonesian_video_keeps_its_own_words(self):
+        with mock.patch.object(translate, "Translator") as english, mock.patch.object(translate, "ManyTranslator") as many:
+            self.assertEqual(translate.translate(["Halo semua"], ["Aturan masuk"], "id"), {})
+        english.assert_not_called()
+        many.assert_not_called()
+
+
+    def test_an_indonesian_video_can_be_put_into_english(self):
+        with mock.patch.object(translate, "Translator") as english, mock.patch.object(translate, "ManyTranslator") as many:
+            many.return_value.return_value = {"Halo semua": "Hello everyone"}
+            done = translate.translate(["Halo semua"], [], "id", "en")
+        self.assertEqual(done, {"Halo semua": "Hello everyone"})
+        english.assert_not_called()  # that model only goes from English to Indonesian
+        many.return_value.assert_called_once_with({"Halo semua": "id"}, "en")
+
+    def test_words_already_in_the_wanted_language_are_left(self):
+        with mock.patch.object(translate, "Translator") as english, mock.patch.object(translate, "ManyTranslator") as many:
+            self.assertEqual(translate.translate(["Good morning all"], ["Login rules"], "en", "en"), {})
+        english.assert_not_called()
+        many.assert_not_called()
+
+
+class Notes(unittest.TestCase):
+    def test_the_translation_sits_beside_the_original(self):
+        page = notes.build("a", [(1.0, "Keep less data.")], [(screen(0, "Login rules", "Server"), "f/0.jpg")],
+                           {"Keep less data.": "Simpan [sedikit] data.", "Login rules": "Aturan login"})
+        self.assertIn("**0:01** Keep less data.", page)
+        self.assertIn("*ID:* Simpan \\[sedikit\\] data.", page)
+        self.assertIn("- Login rules → Aturan login", page)
+        self.assertIn("- Server\n", page)
+        self.assertIn("machine translation", page)
+
+
+
+if __name__ == "__main__":
+    unittest.main()

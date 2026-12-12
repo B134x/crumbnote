@@ -1,0 +1,215 @@
+"""Preferences and the window's words in other languages. Run: python -m unittest"""
+import ast
+import itertools
+import string
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+import app
+import get_model
+import notes
+import ui_text
+
+HERE = Path(__file__).resolve().parent
+
+
+def fields(text):
+    return sum(name is not None for _, name, _, _ in string.Formatter().parse(text))
+
+
+def shown_texts():
+    """Every fixed text the code hands to the window: t("..."), progress("...") and Problem("...")."""
+    for name in ("app.py", "notes.py", "links.py"):
+        if not (HERE / name).exists():  # the public copy has no links.py
+            continue
+        for node in ast.walk(ast.parse((HERE / name).read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) in (
+                    "t", "progress", "Problem"):
+                for part in ast.walk(node.args[0]) if node.args else []:
+                    if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                        yield part.value
+
+
+class Words(unittest.TestCase):
+    def test_every_text_has_all_app_languages(self):
+        found = set(shown_texts()) | set(notes.LANGUAGES) | {text for pair in app.OUTPUTS.values() for text in pair}
+        found |= set(app.INCLUDES.values())
+        found |= {"How it works", "Licences", "Project page"}
+        found |= {app.card_notice(*state) for state in itertools.product((True, False), repeat=3)}
+        self.assertGreater(len(found), 30)
+        self.assertEqual(found - set(ui_text.TEXT), set())
+
+    def test_translations_keep_the_places_for_values(self):
+        for text, others in ui_text.TEXT.items():
+            self.assertEqual(len(others), len(ui_text.COLUMNS))
+            for other in others:
+                with self.subTest(text=text, other=other):
+                    self.assertEqual(fields(other), fields(text))
+
+    def test_a_text_is_worded_in_the_chosen_language(self):
+        self.assertEqual(ui_text.say("en", "Saved {}", "a.md"), "Saved a.md")
+        self.assertEqual(ui_text.say("ja", "Saved {}", "a.md"), "a.md を保存しました")
+        self.assertEqual(ui_text.say("ja", "Not listed"), "Not listed")
+        self.assertEqual(ui_text.say("id", "Make notes"), "Buat catatan")
+
+    def test_each_app_language_has_its_column(self):
+        self.assertEqual(set(ui_text.APP_LANGUAGES), {"en", *ui_text.COLUMNS})
+
+
+class Preferences(unittest.TestCase):
+    def test_saved_choices_come_back_and_damage_falls_back(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            plain = {"app_language": "en", "better_speech": False, "video_language": "Detect automatically",
+                     "translate_to": None, "save_as": ["md", "txt", "srt"], "output": "md", "include": ["said", "screen"],
+                     "use_gpu": True, "keep_original": True, "keep_videos": True,
+                     "keep_pictures": True, "notes_folder": None}
+            self.assertEqual(app.read_settings(folder), plain)
+            chosen = {"app_language": "jv", "better_speech": True, "video_language": "Japanese",
+                      "translate_to": "en", "save_as": ["txt", "srt"], "output": "srt", "include": ["screen"],
+                      "use_gpu": False, "keep_original": False, "keep_videos": False,
+                      "keep_pictures": False, "notes_folder": str(folder / "mine")}
+            app.write_settings(folder, chosen)
+            self.assertEqual(app.read_settings(folder), chosen)
+            wrong = ('{"app_language": "xx", "better_speech": "yes", "video_language": "Latin", "translate_to": "jv", '
+                     '"save_as": ["exe"], "output": "exe", "include": [], "keep_videos": "no", "notes_folder": "not/a/full/path"}')
+            for damaged in ["{not json", "[]", wrong, '{"video_language": [], "save_as": 5, "notes_folder": 5}']:
+                (folder / "settings.json").write_text(damaged, encoding="utf-8")
+                self.assertEqual(app.read_settings(folder), plain, damaged)
+
+    def test_the_old_indonesian_tick_and_an_unticked_format_carry_over(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "settings.json").write_text('{"indonesian": true, "save_as": ["srt"], "output": "md"}')
+            saved = app.read_settings(Path(folder))
+            self.assertEqual((saved["translate_to"], saved["save_as"], saved["output"]), ("id", ["srt"], "srt"))
+
+
+@unittest.skipUnless(app.links, "this copy has no link pasting")
+class Videos(unittest.TestCase):
+    def left_behind(self, keep, already_there=False, fails=False):
+        """Makes notes from a link and says whether the video is still there afterwards."""
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder, "a.mp4")
+            video.write_bytes(b"v")
+
+            def make_notes(path, *rest, **more):
+                if fails:
+                    raise notes.Cancelled
+                return path.with_suffix(".md")
+
+            with mock.patch.object(app.links, "download", return_value=(video, not already_there)), \
+                    mock.patch.object(app.notes, "make_notes", make_notes):
+                try:
+                    app.notes_from_link("link", Path(folder), keep, None, None)
+                except notes.Cancelled:
+                    pass
+            return video.exists()
+
+    def test_a_downloaded_video_is_deleted_only_when_asked(self):
+        self.assertTrue(self.left_behind(keep=True))
+        self.assertFalse(self.left_behind(keep=False))
+        self.assertFalse(self.left_behind(keep=False, fails=True))
+
+    def test_a_video_that_was_already_there_is_never_deleted(self):
+        self.assertTrue(self.left_behind(keep=False, already_there=True))
+
+
+class Card(unittest.TestCase):
+    def test_the_notice_says_what_the_card_will_and_will_not_do(self):
+        self.assertIn("speech and screen", app.card_notice(nvidia=True, speech=True, screen=True))
+        self.assertIn("setup_app.py --gpu", app.card_notice(nvidia=True, speech=False, screen=False))
+        for screen in (True, False):
+            self.assertIn("needs NVIDIA", app.card_notice(nvidia=False, speech=False, screen=screen))
+
+
+class Blocked(unittest.TestCase):
+    def test_a_folder_that_cannot_be_written_does_not_stop_the_app(self):
+        with mock.patch.object(Path, "write_text", side_effect=PermissionError), \
+                tempfile.TemporaryDirectory() as folder:
+            app.write_settings(Path(folder), {"app_language": "en"})
+            app.history.remember(Path(folder), "a.mp4", "a.md")
+
+
+class Unpacking(unittest.TestCase):
+    def test_a_translation_model_cut_off_while_unpacking_is_not_taken_as_whole(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(get_model, "MODELS", Path(folder)):
+            package = Path(folder, "package.zip")
+            with zipfile.ZipFile(package, "w") as archive:
+                for name in get_model.TAKEN:
+                    archive.writestr("translate-en_id-1_9/" + name, "whole")
+            real = Path.write_bytes
+
+            def stopped_halfway(path, data):
+                real(path, data[:2])
+                if "model.bin" in path.name:
+                    raise KeyboardInterrupt
+
+            with mock.patch.object(Path, "write_bytes", stopped_halfway), self.assertRaises(KeyboardInterrupt):
+                get_model.unpack(package, Path(folder, "en-id"))
+            self.assertFalse(Path(folder, "en-id", "model", "model.bin").exists())
+
+
+class Built(unittest.TestCase):
+    """The app as one program, with no Python beside it."""
+
+    def test_models_are_fetched_by_running_the_program_itself(self):
+        with mock.patch.object(app.home, "FROZEN", True):
+            self.assertEqual(app.model_command("better-speech")[1:], ["--get-model", "better-speech"])
+        self.assertTrue(app.model_command()[1].endswith("get_model.py"))
+
+    def test_models_count_as_ready_only_after_they_passed_their_check(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(get_model, "MODELS", Path(folder)):
+            self.assertFalse(get_model.ready())
+            for path in get_model.needed():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"x")
+            self.assertFalse(get_model.ready())
+            (Path(folder) / "checked").write_text("ok")
+            self.assertTrue(get_model.ready())
+            (Path(folder) / "small" / "model.bin").unlink()
+            self.assertFalse(get_model.ready())
+
+    def test_a_built_app_does_not_send_anyone_to_the_setup_command(self):
+        self.assertNotIn("setup_app", app.card_notice(True, False, True, built=True))
+
+
+class Progress(unittest.TestCase):
+    def test_the_bar_knows_how_far_each_step_has_got(self):
+        self.assertEqual(app.share_of("Reading the screen ({} of {})", (30, 120)), 0.25)
+        self.assertEqual(app.share_of("Listening to the video ({}%)", (40,)), 0.4)
+        self.assertIsNone(app.share_of("Translating", ()))
+
+    def test_a_download_is_measured_by_what_has_arrived_and_never_reads_done_early(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "small", ".cache").mkdir(parents=True)
+            Path(folder, "small", ".cache", "model.incomplete").write_bytes(b"x" * 250)
+            self.assertEqual(app.arrived(Path(folder), 1000), 0.25)
+            Path(folder, "small", "model.bin").write_bytes(b"x" * 5000)
+            self.assertEqual(app.arrived(Path(folder), 1000), 0.99)
+
+
+class About(unittest.TestCase):
+    def test_only_links_that_lead_somewhere_are_offered(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "LICENSE").write_text("x")
+            self.assertEqual(app.about_links(Path(folder), page=None), [("Licences", Path(folder, "LICENSE"))])
+            Path(folder, "TECHNICAL.md").write_text("x")
+            Path(folder, "licenses").mkdir()
+            found = app.about_links(Path(folder), page="https://example.org/crumbnote")
+            self.assertEqual(found, [("How it works", Path(folder, "TECHNICAL.md")),
+                                     ("Licences", Path(folder, "licenses")),
+                                     ("Project page", "https://example.org/crumbnote")])
+
+
+class Listening(unittest.TestCase):
+    def test_the_small_model_is_not_told_that_speech_is_javanese(self):
+        self.assertIsNone(notes.listen_as("jw", better=False))
+        self.assertEqual(notes.listen_as("jw", better=True), "jw")
+        self.assertEqual(notes.listen_as("ja", better=False), "ja")
+
+
+if __name__ == "__main__":
+    unittest.main()

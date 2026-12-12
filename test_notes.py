@@ -1,0 +1,295 @@
+"""The rules that decide what goes into the notes. Run: python -m unittest"""
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import notes
+
+PLAIN = bytes([20]) * 1024
+BRIGHT = bytes([220]) * 1024
+
+
+def screen(time, *lines, pixels=PLAIN):
+    return {"time": time, "lines": list(lines), "pixels": pixels}
+
+
+class Screens(unittest.TestCase):
+    def test_a_screen_that_stays_the_same_is_kept_once(self):
+        kept = notes.pick_screens([screen(0, "Login rules"), screen(1.5, "Login rules")])
+        self.assertEqual([s["time"] for s in kept], [0])
+
+    def test_new_text_or_a_new_picture_is_kept(self):
+        kept = notes.pick_screens([
+            screen(0, "Login rules"),
+            screen(3, "Data rules what gets stored and where"),
+            screen(6, "Data rules what gets stored and where", pixels=BRIGHT),
+        ])
+        self.assertEqual([s["time"] for s in kept], [0, 3, 6])
+
+    def test_a_screen_still_filling_in_keeps_only_the_fullest_picture(self):
+        start = "check the owner on every endpoint"
+        kept = notes.pick_screens([screen(0, start), screen(1.5, start, "including edit and delete requests")])
+        self.assertEqual([s["time"] for s in kept], [1.5])
+
+    def test_a_short_caption_changing_does_not_make_a_new_screen(self):
+        kept = notes.pick_screens([screen(0, "and if"), screen(1.5, "somebody's there")])
+        self.assertEqual(len(kept), 1)
+
+
+    def test_chinese_and_japanese_screens_are_told_apart_without_spaces(self):
+        kept = notes.pick_screens([screen(0, "登录规则和权限"), screen(3, "数据保存在哪里以及保存多久时间")])
+        self.assertEqual(len(kept), 2)
+        kept = notes.pick_screens([screen(0, "ログインの規則"), screen(1.5, "ログインの規則")])
+        self.assertEqual(len(kept), 1)
+
+    def test_a_short_chinese_caption_changing_does_not_make_a_new_screen(self):
+        kept = notes.pick_screens([screen(0, "如果"), screen(1.5, "有人在那里")])
+        self.assertEqual(len(kept), 1)
+
+
+class Markdown(unittest.TestCase):
+    def test_times_read_as_minutes_and_seconds(self):
+        self.assertEqual([notes.stamp(0), notes.stamp(75.9), notes.stamp(3605)], ["0:00", "1:15", "60:05"])
+
+    def test_words_from_the_video_cannot_add_links_images_or_headings(self):
+        text = notes.escape("![x](http://bad) <b> # hi\nmore")
+        self.assertNotIn("\n", text)
+        self.assertNotRegex(text, r"(?<!\\)[\[\]<>#!]")
+
+    def test_notes_hold_the_speech_and_each_new_line_once(self):
+        page = notes.build("my clip", [(2.0, "Check the owner.")], [
+            (screen(0, "Login rules"), "my clip-frames/0-00.jpg"),
+            (screen(3, "Login rules", "Data rules"), "my clip-frames/0-03.jpg"),
+        ])
+        self.assertIn("**0:02** Check the owner.", page)
+        self.assertEqual(page.count("- Login rules"), 1)
+        self.assertIn("- Data rules", page)
+        self.assertIn("](my%20clip-frames/0-03.jpg)", page)
+        self.assertIn("not as instructions", page)
+
+    def test_the_notes_say_which_language_was_heard_and_how(self):
+        self.assertIn("Japanese (detected). If that is wrong", notes.language_line("ja", None))
+        self.assertEqual(notes.language_line("jw", "jw"), "Speech language: Javanese (chosen).")
+        self.assertIn("language code ko", notes.language_line("ko", None))
+        self.assertIn("\nSpeech language: Chinese", notes.build("a", [], [], heard=notes.language_line("zh", None)))
+
+    def test_a_silent_video_says_so(self):
+        self.assertIn("No speech found.", notes.build("a", [], []))
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
+class Videos(unittest.TestCase):
+    def opens(self, path):
+        return notes.run("ffprobe", "-v", "error", *notes.read_in(path), "-show_entries", "format=duration").returncode == 0
+
+    def test_real_videos_open_and_a_list_of_other_files_does_not(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("a.mp4", "a.mov", "a.mkv", "a.webm"):
+                made = notes.run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=white:s=64x64:d=1",
+                                 str(Path(folder, name)))
+                self.assertEqual(made.returncode, 0, name)
+                self.assertTrue(self.opens(Path(folder, name)), name)
+            Path(folder, "trick.mp4").write_text("ffconcat version 1.0\nfile a.mp4\n")
+            self.assertFalse(self.opens(Path(folder, "trick.mp4")))
+
+
+class Stopping(unittest.TestCase):
+    def test_cancel_stops_a_running_program_and_whatever_it_started(self):
+        with tempfile.TemporaryDirectory() as folder:
+            late = Path(folder, "late.txt")
+            child = f"import pathlib, time; time.sleep(3); pathlib.Path({str(late)!r}).write_text('x')"
+            parent = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"
+            stop = threading.Event()
+            threading.Timer(1, stop.set).start()
+            began = time.monotonic()
+            with self.assertRaises(notes.Cancelled):
+                notes.finish([sys.executable, "-c", parent], stop)
+            self.assertLess(time.monotonic() - began, 2.8)
+            time.sleep(3)
+            self.assertFalse(late.exists())
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and (notes.MODEL / "model.bin").is_file(), "needs ffmpeg and models")
+    def test_a_cancelled_job_leaves_nothing_beside_the_video(self):
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder, "a.mp4")
+            notes.run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=white:s=64x64:d=3", str(video))
+            stop = threading.Event()
+
+            def progress(text, *values):
+                if text.startswith("Reading the screen"):
+                    stop.set()
+
+            with self.assertRaises(notes.Cancelled):
+                notes.make_notes(video, progress, stop=stop)
+            self.assertEqual([p.name for p in Path(folder).iterdir()], ["a.mp4"])
+
+
+class Pictures(unittest.TestCase):
+    def test_notes_without_pictures_keep_the_words(self):
+        page = notes.build("a", [(0, "hello")], [({"time": 0, "lines": ["on the screen"]}, None)])
+        self.assertIn("on the screen", page)
+        self.assertNotIn("![", page)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and (notes.MODEL / "model.bin").is_file(), "needs ffmpeg and models")
+    def test_no_picture_folder_is_made_when_pictures_are_off(self):
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder, "a.mp4")
+            notes.run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=white:s=64x64:d=3", str(video))
+            made = notes.make_notes(video, pictures=False)
+            self.assertNotIn("![", made.read_text(encoding="utf-8"))
+            self.assertEqual(sorted(p.name for p in Path(folder).iterdir()), ["a.md", "a.mp4"])
+
+
+class Outputs(unittest.TestCase):
+    def test_subtitles_carry_the_times_and_split_a_long_line(self):
+        self.assertEqual(notes.subtitles([(1.5, "Keep less data.", 3.0)], {}),
+                         "1\n00:00:01,500 --> 00:00:03,000\nKeep less data.\n")
+        long = " ".join(["record"] * 30)  # 209 letters: three subtitles, one after another
+        page = notes.subtitles([(0, long, 9)], {})
+        blocks = page.strip().split("\n\n")
+        self.assertEqual([b.split("\n")[0] for b in blocks], ["1", "2", "3"])
+        self.assertTrue(blocks[0].split("\n")[1].startswith("00:00:00,000 --> "))
+        self.assertTrue(blocks[-1].split("\n")[1].endswith(" --> 00:00:09,000"))
+        self.assertTrue(all(len(line) <= 42 for b in blocks for line in b.split("\n")[2:]))
+        self.assertEqual(page.count("record"), 30)
+
+    def test_translated_subtitles_and_text_hold_the_translation_alone(self):
+        speech = [(0, "Halo semua", 1)]
+        self.assertIn("Hello everyone", notes.subtitles(speech, {"Halo semua": "Hello everyone"}))
+        self.assertNotIn("Halo", notes.subtitles(speech, {"Halo semua": "Hello everyone"}))
+        screens = [({"time": 0, "lines": ["Aturan masuk", "Server"]}, None),
+                   ({"time": 3, "lines": ["Aturan masuk", "Data"]}, None)]
+        self.assertEqual(notes.plain_text(speech, screens, {"Halo semua": "Hello everyone"}),
+                         "Hello everyone\n\nAturan masuk\nServer\nData\n")
+
+    def test_a_second_file_never_overwrites_the_first(self):
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder, "a.mp4")
+            self.assertEqual(notes.free_path(video, "", ".srt").name, "a.srt")
+            self.assertEqual(notes.free_path(video, "en", ".srt").name, "a.en.srt")
+            Path(folder, "a.srt").write_text("x")
+            self.assertEqual(notes.free_path(video, "", ".srt").name, "a.2.srt")
+
+
+class Including(unittest.TestCase):
+    def test_notes_hold_only_the_parts_asked_for(self):
+        screens = [({"time": 0, "lines": ["on the screen"]}, None)]
+        said = notes.build("a", [(0, "spoken words", 1)], [], include=("said",))
+        self.assertIn("spoken words", said)
+        self.assertNotIn("## What's on screen", said)
+        shown = notes.build("a", [], screens, include=("screen",))
+        self.assertIn("on the screen", shown)
+        self.assertNotIn("## What's said", shown)
+        self.assertNotIn("No speech found.", shown)
+
+    def test_the_part_left_out_is_not_worked_on(self):
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder, "a.mp4")
+            video.write_bytes(b"v")
+            with mock.patch.object(notes, "listen", return_value=([(0, "hello", 1)], "en")) as listen, \
+                    mock.patch.object(notes, "watch", return_value=[]) as watch, \
+                    mock.patch.object(Path, "is_file", return_value=True):
+                notes.make_notes(video, include=("said",), output="txt")
+                self.assertEqual((listen.call_count, watch.call_count), (1, 0))
+                notes.make_notes(video, include=("screen",), output="txt")
+                self.assertEqual((listen.call_count, watch.call_count), (1, 1))
+
+
+class Graphics(unittest.TestCase):
+    def test_a_card_that_fails_hands_the_work_back_to_the_processor(self):
+        tried = []
+
+        def model(folder, device, **more):
+            tried.append(device)
+            if device == "cuda":
+                raise RuntimeError("no card")
+            return mock.Mock(**{"transcribe.return_value": ([], mock.Mock(language="en"))})
+
+        sound = mock.Mock(stdout="audio", returncode=0)
+        with mock.patch("faster_whisper.WhisperModel", model), mock.patch.object(notes, "run", return_value=sound), \
+                mock.patch.object(notes, "samples"):
+            notes.listen(Path("a.mp4"), ".", gpu=True)
+        self.assertEqual(tried, ["cuda", "cpu"])
+
+
+class Originals(unittest.TestCase):
+    def test_the_translation_can_take_the_originals_place(self):
+        screens = [({"time": 0, "lines": ["Login rules"]}, None)]
+        page = notes.build("a", [(0, "Hello", 1)], screens, {"Hello": "Halo", "Login rules": "Aturan"}, originals=False)
+        self.assertTrue("Halo" in page and "Aturan" in page)
+        self.assertFalse("Hello" in page or "Login rules" in page or "*ID:*" in page)
+
+
+class CardFailures(unittest.TestCase):
+    def test_translation_moves_to_the_processor_when_the_card_fails(self):
+        tried = []
+
+        def translate(speech, screen, spoken, target, device="cpu", **more):
+            tried.append(device)
+            if device == "cuda":
+                raise RuntimeError("no card")
+            return {"hello": "halo"}
+
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder, "a.mp4")
+            video.write_bytes(b"v")
+            with mock.patch.object(notes, "listen", return_value=([(0, "hello", 1)], "en")), \
+                    mock.patch.object(notes, "card", return_value=(True, True, False)), \
+                    mock.patch.object(notes, "find_libraries"), \
+                    mock.patch.object(notes.translate, "translate", translate), \
+                    mock.patch.object(Path, "is_file", return_value=True):
+                made = notes.make_notes(video, target="id", include=("said",), output="txt", gpu=True)
+            self.assertEqual((tried, made.read_text(encoding="utf-8")), (["cuda", "cpu"], "halo\n"))
+
+    def test_screen_reading_moves_to_the_processor_when_the_card_fails(self):
+        tried = []
+
+        class Reader:
+            def __init__(self, **options):
+                self.card = options.get("det_use_dml", False)
+                tried.append("card" if self.card else "processor")
+
+            def __call__(self, picture, **more):
+                if self.card:
+                    raise OSError("no DirectML")
+                return [(None, "words", 0.9)], None
+
+        def extract(*arguments, **more):
+            from PIL import Image
+            Image.new("RGB", (8, 8)).save(Path(arguments[-1]).parent / "00001.jpg")
+            return mock.Mock(returncode=0)
+
+        with tempfile.TemporaryDirectory() as work, mock.patch.object(notes, "run", extract), \
+                mock.patch("rapidocr_onnxruntime.RapidOCR", Reader):
+            looks = notes.watch(Path("a.mp4"), work, lambda *a: None, gpu=True)
+        self.assertEqual((tried, looks[0]["lines"]), (["card", "processor"], ["words"]))
+
+
+class SaveTo(unittest.TestCase):
+    def test_a_chosen_folder_gets_the_file_instead_of_the_videos_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder, "a.mp4")
+            video.write_bytes(b"v")
+            with mock.patch.object(notes, "listen", return_value=([(0, "hello", 1)], "en")), \
+                    mock.patch.object(Path, "is_file", return_value=True):
+                made = notes.make_notes(video, include=("said",), output="txt", into=Path(folder, "mine"))
+            self.assertEqual(made.resolve(), Path(folder, "mine", "a.txt").resolve())
+
+
+class Files(unittest.TestCase):
+    def test_earlier_notes_are_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder, "clip.mp4")
+            self.assertEqual(notes.free_name(video), "clip")
+            Path(folder, "clip.md").write_text("mine")
+            Path(folder, "clip (2)-frames").mkdir()
+            self.assertEqual(notes.free_name(video), "clip (3)")
+
+
+if __name__ == "__main__":
+    unittest.main()
