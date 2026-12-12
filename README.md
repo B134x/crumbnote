@@ -23,7 +23,7 @@ This came out of a short video made for this page. See the [whole notes file](ex
 **0:03** First, check who owns every record.
 
 On screen:
-- 1. Check the owner
+- 1\. Check the owner
 - Every record belongs to someone.
 - Ask who, on every request.
 

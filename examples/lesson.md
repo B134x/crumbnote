@@ -18,7 +18,7 @@ Speech language: English (detected). If that is wrong, choose the video language
 
 ### 0:00
 
-- 1. Check the owner
+- 1\. Check the owner
 - Every record belongs to someone.
 - Ask who, on every request.
 
@@ -26,7 +26,7 @@ Speech language: English (detected). If that is wrong, choose the video language
 
 ### 0:07
 
-- 2. Check input again
+- 2\. Check input again
 - The browser can send anything.
 - Validate it on the server.
 

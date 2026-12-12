@@ -225,6 +225,13 @@ class Originals(unittest.TestCase):
         self.assertFalse("Hello" in page or "Login rules" in page or "*ID:*" in page)
 
 
+class Lists(unittest.TestCase):
+    def test_a_line_from_the_screen_cannot_start_a_list_of_its_own(self):
+        for line, written in [("1. Check the owner", "1\\. Check the owner"), ("2) Again", "2\\) Again"),
+                              ("- dash", "\\- dash"), ("+1 more", "+1 more"), ("2.4 GB", "2.4 GB")]:
+            self.assertEqual(notes.escape(line), written)
+
+
 class CardFailures(unittest.TestCase):
     def test_translation_moves_to_the_processor_when_the_card_fails(self):
         tried = []

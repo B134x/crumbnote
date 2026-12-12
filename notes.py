@@ -126,7 +126,8 @@ def stamp(seconds):
 
 def escape(text):
     """Words from a video stay words: no links, images, HTML or headings."""
-    return re.sub(r"([\\`*_{}\[\]<>#|!])", r"\\\1", " ".join(text.split()))
+    text = re.sub(r"([\\`*_{}\[\]<>#|!])", r"\\\1", " ".join(text.split()))
+    return re.sub(r"^(\d{0,9})([.)+-])(?= |$)", r"\1\\\2", text)  # "1. Owner" would become a list
 
 
 def words(lines):
