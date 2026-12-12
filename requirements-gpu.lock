@@ -1,0 +1,3 @@
+# Optional, Windows: screen reading on any DirectX 12 graphics card. Takes the place of onnxruntime.
+onnxruntime-directml==1.24.4 ; sys_platform == "win32" \
+    --hash=sha256:f2ecb68b7b7b259d2ef3112ae760149f9b5a1e7c0fbb73d539da6250a648a614
