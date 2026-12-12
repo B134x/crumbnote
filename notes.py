@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import translate
-from home import HOME
+from home import FROZEN, HOME
 
 # Windows would otherwise run an ffmpeg.exe lying in whatever folder the app was started from.
 os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
@@ -27,7 +27,8 @@ MODEL = MODELS / "small"
 BETTER = MODELS / "medium"  # optional: more accurate, slower, downloaded from Preferences
 BETTER_FILES = ("model.bin", "config.json", "tokenizer.json", "vocabulary.txt")
 FOLDER = Path.home() / "Documents" / "Crumbnote"  # settings, history and, unless chosen otherwise, link notes
-LIBRARIES = Path(sysconfig.get_paths()["purelib"]) / "nvidia"  # where pip puts NVIDIA's own libraries
+# NVIDIA's own libraries: where pip puts them, or in a folder beside the built program.
+LIBRARIES = HOME / "nvidia" if FROZEN else Path(sysconfig.get_paths()["purelib"]) / "nvidia"
 SCREEN = MODELS / "ocr"  # reads Chinese, Japanese and Latin letters
 # What the person can choose, and the speech model's name for it. None lets the model decide.
 LANGUAGES = {"Detect automatically": None, "English": "en", "Indonesian": "id", "Chinese": "zh",
