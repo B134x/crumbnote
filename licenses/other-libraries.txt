@@ -1,6 +1,7 @@
 Two libraries in the program carry their maker's own redistribution terms:
 
 - libiomp5md.dll: Intel's OpenMP runtime, as shipped by the CTranslate2 project. Copyright Intel Corporation.
+  Its licence is in intel-openmp.txt.
 - DirectML.dll: Microsoft's DirectML, as shipped by the onnxruntime-directml package. Copyright Microsoft
   Corporation. See onnxruntime-directml in this folder.
 
