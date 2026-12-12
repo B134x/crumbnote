@@ -1,7 +1,14 @@
-<p align="center"><img src="images/hero.svg" width="100%" alt="Crumbnote: turns a video into notes you can read and search"></p>
+<p align="center"><img src="assets/logo.png" width="96" alt="A slice of bread with a bite out of it"></p>
+
+<h1 align="center">Crumbnote</h1>
+
+<p align="center">Turns a video into notes you can read and search.</p>
 
 <p align="center">
   <a href="https://github.com/B134x/crumbnote/actions/workflows/tests.yml"><img src="https://github.com/B134x/crumbnote/actions/workflows/tests.yml/badge.svg" alt="Test status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="Licence: MIT"></a>
+  <img src="https://img.shields.io/badge/python-3.12-blue" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/runs-offline-blue" alt="Runs offline once set up">
 </p>
 
 Crumbnote writes down what people say in a video and what its screen shows, with a picture of each screen. It can save the words as notes, plain text or subtitles, and translate them. It runs on your computer, costs nothing and needs no account.
@@ -10,7 +17,7 @@ Crumbnote writes down what people say in a video and what its screen shows, with
 
 ## What you get
 
-This came out of a short video made for this page. See the [whole notes file](examples/lesson.md) and its [Indonesian subtitles](examples/lesson.id.srt).
+This came out of a short video made for this page. See the [whole notes file](examples/lesson.md), and its subtitles translated into [Chinese](examples/lesson.zh.srt), [Japanese](examples/lesson.ja.srt) or [Indonesian](examples/lesson.id.srt). Crumbnote translates into those three and English.
 
 <table>
 <tr><th width="50%">A screen in the video</th><th width="50%">What Crumbnote wrote</th></tr>
