@@ -80,11 +80,18 @@ def translate(speech, screen, spoken, target="id", folders=(MODEL, MANY), device
         source = source_of(line, spoken)
         if source != target:
             wanted.setdefault(line, source)
+    # Every spoken line with a letter in it is translated. Code and lone words on screen are left as they are.
+    spoken_lines = set(speech)
+    wanted = {line: source for line, source in wanted.items()
+              if worth_it(line) or (line in spoken_lines and any(map(str.isalpha, line)))}
     done = {}
     english = [line for line, source in wanted.items() if source == "en" and target == "id"]
+    others = {line: source for line, source in wanted.items() if line not in english}
     if english:
         done.update(Translator(folders[0], device)(english))
-    others = {line: source for line, source in wanted.items() if line not in english and worth_it(line)}
+        # That model sometimes hands a line back as it was. The other one gets a try at those.
+        plain = lambda text: re.sub(r"\W", "", text.lower())
+        others.update({line: "en" for line in english if plain(done.get(line, line)) == plain(line)})
     if others:
         done.update(ManyTranslator(folders[1], device)(others, target))
     return {line: other for line, other in done.items() if other}  # nothing back leaves the line as it was
@@ -98,8 +105,8 @@ class Translator:
                                              compute_type="int8" if device == "cpu" else "int8_float16")
 
     def __call__(self, lines):
-        """Returns {line: translation} for the lines worth translating."""
-        wanted = list(dict.fromkeys(line for line in lines if worth_it(line)))
+        """Returns {line: translation}."""
+        wanted = list(dict.fromkeys(lines))
         if not wanted:
             return {}
         pieces = [[p for word in words_of(line) for p in split_word(word, self.ranks)] for line in wanted]

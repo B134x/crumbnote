@@ -42,6 +42,17 @@ class Apostrophes(unittest.TestCase):
         self.assertEqual(translate.join(["the", "&apos;", "rules", "&apos;"]), "the ' rules '")
 
 
+class Spoken(unittest.TestCase):
+    def test_short_and_unchanged_spoken_lines_still_get_translated(self):
+        with mock.patch.object(translate, "Translator") as english, mock.patch.object(translate, "ManyTranslator") as many:
+            english.return_value.return_value = {"Yeah": "Ya", "I know that": "I know that!"}
+            many.return_value.return_value = {"I know that": "Aku tahu itu"}
+            done = translate.translate(["Yeah", "I know that"], ["OK"], "en")
+        self.assertEqual(done, {"Yeah": "Ya", "I know that": "Aku tahu itu"})
+        english.return_value.assert_called_once_with(["Yeah", "I know that"])
+        many.return_value.assert_called_once_with({"I know that": "en"}, "id")
+
+
 class Empty(unittest.TestCase):
     def test_a_line_the_model_returns_nothing_for_keeps_its_own_words(self):
         with mock.patch.object(translate, "ManyTranslator") as many:
@@ -68,7 +79,7 @@ class Sources(unittest.TestCase):
         with mock.patch.object(translate, "Translator", english), mock.patch.object(translate, "ManyTranslator", many):
             done = translate.translate(["こんにちは"], ["Login rules", "登録画面", "OK"], "ja")
         self.assertEqual(done, {"Login rules": "Aturan masuk", "こんにちは": "Halo"})
-        english.return_value.assert_called_once_with(["Login rules", "OK"])
+        english.return_value.assert_called_once_with(["Login rules"])  # "OK" on screen is left alone
         many.return_value.assert_called_once_with({"こんにちは": "ja", "登録画面": "ja"}, "id")
 
     def test_an_indonesian_video_keeps_its_own_words(self):
