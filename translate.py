@@ -1,0 +1,127 @@
+"""Translates on this computer.
+
+English to Indonesian uses the OPUS-MT model (CC-BY 4.0) as packaged by Argos.
+Everything else uses M2M100 418M (Meta, MIT).
+"""
+import html
+import re
+from home import HOME
+
+MODELS = HOME / "models"
+MODEL = MODELS / "en-id"
+MANY = MODELS / "m2m100"
+ESCAPES = {"&": "&amp;", "|": "&#124;", "<": "&lt;", ">": "&gt;", "'": "&apos;", '"': "&quot;", "[": "&#91;", "]": "&#93;"}
+END = "</w>"
+KANA = re.compile(r"[\u3040-\u30ff\uff66-\uff9f]")
+HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff]")
+# The speech languages whose videos are translated, as the speech model names them. None is a silent video.
+SPOKEN = (None, "en", "id", "zh", "ja", "jw")
+CODES = {"en": "en", "id": "id", "zh": "zh", "ja": "ja", "jw": "jv"}  # the speech model's name for each, to M2M100's
+# What can be translated into. Javanese is left out: in testing the model wrote nonsense in it.
+TARGETS = {"en": "English", "id": "Bahasa Indonesia", "zh": "Chinese", "ja": "Japanese"}
+
+
+def read_codes(text):
+    """The merges the model learned, ranked in the order they were listed."""
+    pairs = [line.split() for line in text.splitlines() if line and not line.startswith("#version")]
+    return {tuple(pair): rank for rank, pair in enumerate(pairs) if len(pair) == 2}
+
+
+def split_word(word, ranks):
+    pieces = [*word[:-1], word[-1] + END]
+    while len(pieces) > 1:
+        rank, at = min((ranks.get(pair, len(ranks)), i) for i, pair in enumerate(zip(pieces, pieces[1:])))
+        if rank == len(ranks):
+            break
+        pieces[at:at + 2] = [pieces[at] + pieces[at + 1]]
+    return [piece + "@@" for piece in pieces[:-1]] + [pieces[-1].removesuffix(END)]
+
+
+def words_of(sentence):
+    """Words and punctuation as the model was trained on them, so don't is Don + &apos;t."""
+    marked = re.sub(r"(?<=\w)-(?=\w)", " \x00 ", sentence)
+    found = re.findall(r"\x00|\d+(?:[.,]\d+)*|\w+|'\w+|[^\w\s]", marked)
+    return ["@-@" if token == "\x00" else "".join(ESCAPES.get(c, c) for c in token) for token in found]
+
+
+def join(tokens):
+    text = html.unescape(" ".join(tokens)).replace(" @-@ ", "-")
+    text = re.sub(r"\s+([.,!?;:%)\]])", r"\1", text)
+    return re.sub(r"([(\[])\s+", r"\1", text).strip()
+
+
+def worth_it(line):
+    """Code, addresses and lone words are better left as they are."""
+    if KANA.search(line) or HAN.search(line):
+        return len(KANA.findall(line)) + len(HAN.findall(line)) >= 2
+    return not re.search(r"[/=_{}<>;]|\(\)", line) and len(re.findall(r"[A-Za-z]{2,}", line)) >= 2
+
+
+def source_of(line, spoken):
+    """The language a line of screen text is in. Chinese and Japanese show in the letters;
+    Latin letters follow the speech: Indonesian or Javanese in such a video, otherwise English."""
+    if KANA.search(line):
+        return "ja"
+    if HAN.search(line):
+        return "ja" if spoken == "ja" else "zh"
+    return {"id": "id", "jw": "jv"}.get(spoken, "en")
+
+
+def translate(speech, screen, spoken, target="id", folders=(MODEL, MANY), device="cpu"):
+    """Returns {line: translation}. speech and screen are lists of lines; spoken is the speech's language.
+    Lines already in the target language are left out."""
+    wanted = {}
+    said = CODES.get(spoken)
+    for line in speech:
+        if said and said != target:
+            wanted[line] = said
+    for line in screen:
+        source = source_of(line, spoken)
+        if source != target:
+            wanted.setdefault(line, source)
+    done = {}
+    english = [line for line, source in wanted.items() if source == "en" and target == "id"]
+    if english:
+        done.update(Translator(folders[0], device)(english))
+    others = {line: source for line, source in wanted.items() if line not in english and worth_it(line)}
+    if others:
+        done.update(ManyTranslator(folders[1], device)(others, target))
+    return done
+
+
+class Translator:
+    def __init__(self, folder=MODEL, device="cpu"):
+        import ctranslate2
+        self.ranks = read_codes((folder / "bpe.model").read_text(encoding="utf-8"))
+        self.engine = ctranslate2.Translator(str(folder / "model"), device=device,
+                                             compute_type="int8" if device == "cpu" else "int8_float16")
+
+    def __call__(self, lines):
+        """Returns {line: translation} for the lines worth translating."""
+        wanted = list(dict.fromkeys(line for line in lines if worth_it(line)))
+        if not wanted:
+            return {}
+        pieces = [[p for word in words_of(line) for p in split_word(word, self.ranks)] for line in wanted]
+        results = self.engine.translate_batch(pieces, beam_size=4, max_decoding_length=256, max_batch_size=16)
+        return {line: join(" ".join(r.hypotheses[0]).replace("@@ ", "").split()) for line, r in zip(wanted, results)}
+
+
+class ManyTranslator:
+    """M2M100: one model for many languages, told which one each line is in."""
+
+    def __init__(self, folder=MANY, device="cpu"):
+        import ctranslate2
+        import sentencepiece
+        self.pieces = sentencepiece.SentencePieceProcessor(model_file=str(folder / "sentencepiece.bpe.model"))
+        self.engine = ctranslate2.Translator(str(folder), device=device,
+                                             compute_type="int8" if device == "cpu" else "int8_float16")
+
+    def __call__(self, lines, target="id"):
+        """lines maps a line to its language code. Returns {line: translation}."""
+        if not lines:
+            return {}
+        tokens = [[f"__{source}__", *self.pieces.encode(line, out_type=str), "</s>"] for line, source in lines.items()]
+        # no_repeat_ngram_size stops the model saying the same words over and over on noisy input.
+        results = self.engine.translate_batch(tokens, target_prefix=[[f"__{target}__"]] * len(tokens), beam_size=4,
+                                              max_decoding_length=256, max_batch_size=16, no_repeat_ngram_size=4)
+        return {line: self.pieces.decode(r.hypotheses[0][1:]).strip() for line, r in zip(lines, results)}
