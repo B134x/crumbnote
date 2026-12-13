@@ -37,7 +37,7 @@ class Words(unittest.TestCase):
     def test_every_text_has_all_app_languages(self):
         found = set(shown_texts()) | set(notes.LANGUAGES) | {text for pair in app.OUTPUTS.values() for text in pair}
         found |= set(app.INCLUDES.values())
-        found |= {"How it works", "Licences", "GitHub"}
+        found |= {"How it works", "Licences", "GitHub", "Check for updates"}
         found |= {app.card_notice(*state) for state in itertools.product((True, False), repeat=3)}
         self.assertGreater(len(found), 30)
         self.assertEqual(found - set(ui_text.TEXT), set())
@@ -66,12 +66,12 @@ class Preferences(unittest.TestCase):
             plain = {"app_language": "en", "better_speech": False, "video_language": "Detect automatically",
                      "translate_to": None, "save_as": ["md", "txt", "srt"], "output": "md", "include": ["said", "screen"],
                      "use_gpu": True, "keep_original": True, "keep_videos": True,
-                     "keep_pictures": True, "notes_folder": None}
+                     "keep_pictures": True, "asked_models": False, "notes_folder": None}
             self.assertEqual(app.read_settings(folder), plain)
             chosen = {"app_language": "jv", "better_speech": True, "video_language": "Japanese",
                       "translate_to": "en", "save_as": ["txt", "srt"], "output": "srt", "include": ["screen"],
                       "use_gpu": False, "keep_original": False, "keep_videos": False,
-                      "keep_pictures": False, "notes_folder": str(folder / "mine")}
+                      "keep_pictures": False, "asked_models": True, "notes_folder": str(folder / "mine")}
             app.write_settings(folder, chosen)
             self.assertEqual(app.read_settings(folder), chosen)
             wrong = ('{"app_language": "xx", "better_speech": "yes", "video_language": "Latin", "translate_to": "jv", '
@@ -86,6 +86,32 @@ class Preferences(unittest.TestCase):
             Path(folder, "data", "settings.json").write_text('{"indonesian": true, "save_as": ["srt"], "output": "md"}')
             saved = app.read_settings(Path(folder))
             self.assertEqual((saved["translate_to"], saved["save_as"], saved["output"]), ("id", ["srt"], "srt"))
+
+
+class FirstLaunch(unittest.TestCase):
+    def test_the_download_is_offered_once_and_not_on_every_launch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            window = mock.Mock(settings={"asked_models": False}, folder=Path(folder))
+            app.App.first_offer(window)
+            app.App.first_offer(window)
+            window.offer_models.assert_called_once_with()
+            self.assertTrue(app.read_settings(Path(folder))["asked_models"])
+
+
+class ModelsFolder(unittest.TestCase):
+    def test_the_built_program_keeps_models_outside_itself_and_takes_earlier_ones_along(self):
+        with tempfile.TemporaryDirectory() as folder:
+            program, local = Path(folder, "app"), Path(folder, "local")
+            (program / "models").mkdir(parents=True)
+            (program / "models" / "checked").write_text("x")
+            found = app.home.models_folder(program, str(local), built=True)
+            self.assertEqual(found, local / "Crumbnote" / "models")
+            self.assertEqual((found / "checked").read_text(), "x")
+            self.assertFalse((program / "models").exists())
+            self.assertEqual(app.home.models_folder(Path(folder, "newer"), str(local), built=True), found)
+
+    def test_from_source_the_models_stay_beside_the_code(self):
+        self.assertEqual(app.home.models_folder(Path("here"), "local", built=False), Path("here", "models"))
 
 
 class DataFolder(unittest.TestCase):
@@ -217,7 +243,8 @@ class About(unittest.TestCase):
             found = app.about_links(Path(folder), page="https://example.org/crumbnote")
             self.assertEqual(found, [("How it works", Path(folder, "TECHNICAL.md")),
                                      ("Licences", Path(folder, "licenses")),
-                                     ("GitHub", "https://example.org/crumbnote")])
+                                     ("GitHub", "https://example.org/crumbnote"),
+                                     ("Check for updates", "https://example.org/crumbnote/releases/latest")])
 
 
 class Listening(unittest.TestCase):

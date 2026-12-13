@@ -25,9 +25,15 @@ if sys.argv[1:2] == ["--get-model"]:  # before app is loaded: it switches downlo
 elif sys.argv[1:2] == ["--fetch"]:  # only in a build that has link pasting
     import links
     links.downloader(sys.argv[2:])
-elif sys.argv[1:2] == ["--make"]:  # for checking a build: notes for one video, no window
+elif sys.argv[1:2] == ["--make"]:  # for checking a build: notes for one file, no window. A language code translates
     import notes
-    notes.make_notes(sys.argv[2], lambda text, *values: print(text.format(*values), flush=True), gpu=True)
+    extras = {"target": sys.argv[3]} if sys.argv[3:] else {}
+    try:
+        import localai
+        extras.update(localai.extras(notes.FOLDER, True))
+    except ImportError:  # the public copy
+        pass
+    notes.make_notes(sys.argv[2], lambda text, *values: print(text.format(*values), flush=True), gpu=True, **extras)
 else:
     import app
     app.main()

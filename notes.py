@@ -15,14 +15,13 @@ from pathlib import Path
 from urllib.parse import quote
 
 import translate
-from home import FROZEN, HOME
+from home import FROZEN, HOME, MODELS
 
 # Windows would otherwise run an ffmpeg.exe lying in whatever folder the app was started from.
 os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 
-MODELS = HOME / "models"
 MODEL = MODELS / "small"
 BETTER = MODELS / "medium"  # optional: more accurate, slower, downloaded from Preferences
 BETTER_FILES = ("model.bin", "config.json", "tokenizer.json", "vocabulary.txt")
@@ -170,7 +169,7 @@ def language_line(spoken, chosen):
     name = next((name for name, code in LANGUAGES.items() if code == spoken), f"language code {spoken}")
     if chosen:
         return f"Speech language: {name} (chosen)."
-    return f"Speech language: {name} (detected). If that is wrong, choose the video language and make the notes again."
+    return f"Speech language: {name} (detected). If that is wrong, set Video language and make the notes again."
 
 
 def build(name, speech, screens, translated=None, remark="", heard="", target="id", include=("said", "screen"), originals=True,
@@ -391,7 +390,8 @@ def watch(video, work, progress, stop=None, gpu=False, slower=lambda: None):
 
 
 def make_notes(video, progress=lambda text, *values: None, target=None, language=None, better=False,
-               stop=None, pictures=True, output="md", include=("said", "screen"), gpu=False, into=None, originals=True):
+               stop=None, pictures=True, output="md", include=("said", "screen"), gpu=False, into=None, originals=True,
+               finer=None):
     """Writes one file beside the video and returns its path. output is "md" for notes (with <name>-frames
     if pictures are kept), "txt" for the words alone or "srt" for subtitles. target is a language to
     translate into, or None. include says whether to take down what is said, what is on screen, or both;
@@ -446,6 +446,11 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
                     raise
                 progress("Graphics card failed, using the processor")
                 translated = translate.translate(said, shown, spoken, target, device="cpu")
+            # A local model, where this copy has one chosen, redoes the spoken lines. The others stand in for
+            # any line it gets wrong, so theirs are made first.
+            if finer and said and target == "id" and translate.CODES.get(spoken) == "en":
+                better_lines, remark = finer(said, video.stem, progress, stop)
+                translated.update(better_lines)
             if translate.CODES.get(spoken) == target and not translated:
                 remark = f"Not translated: the speech is already {translate.TARGETS[target]}."
         elif target:

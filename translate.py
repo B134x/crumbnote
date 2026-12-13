@@ -5,9 +5,8 @@ Everything else uses M2M100 418M (Meta, MIT).
 """
 import html
 import re
-from home import HOME
+from home import MODELS
 
-MODELS = HOME / "models"
 MODEL = MODELS / "en-id"
 MANY = MODELS / "m2m100"
 ESCAPES = {"&": "&amp;", "|": "&#124;", "<": "&lt;", ">": "&gt;", "'": "&apos;", '"': "&quot;", "[": "&#91;", "]": "&#93;"}

@@ -22,6 +22,10 @@ try:
     import links
 except ImportError:  # a copy without links.py works on saved videos only
     links = None
+try:
+    import localai
+except ImportError:  # only the owner's copy has the local model setting
+    localai = None
 
 EDGE, INK, SOFT = "#cccccc", "#111111", "#f2f2f2"
 QUIET, BAD = "#555555", "#b00020"
@@ -77,6 +81,7 @@ def read_settings(folder):
             "keep_original": saved.get("keep_original") is not False,
             "keep_videos": saved.get("keep_videos") is not False,
             "keep_pictures": saved.get("keep_pictures") is not False,
+            "asked_models": saved.get("asked_models") is True,
             "notes_folder": where if isinstance(where, str) and Path(where).is_absolute() else None}
 
 
@@ -135,6 +140,8 @@ def about_links(folder, page=home.PAGE):
 
     links_to = [("How it works", first("TECHNICAL.md", "share/TECHNICAL.md")),
                 ("Licences", first("licenses", "LICENSE")), ("GitHub", page)]
+    if page:
+        links_to.append(("Check for updates", page + "/releases/latest"))  # opened on a click, never by itself
     return [(label, target) for label, target in links_to if target]
 
 
@@ -160,6 +167,7 @@ def set_icon(root):
 def plain_white(root):
     style = ttk.Style(root)
     style.theme_use("clam")  # the one built-in theme that takes colours on every system
+    style.configure("TSeparator", background=EDGE)
     root.configure(background="white")
     style.configure(".", background="white", foreground=INK)
     # "Chosen" outlines whichever control holds the current video language.
@@ -264,7 +272,14 @@ class App:
             choice.trace_add("write", lambda *changes: self.remember_choices())
         root.protocol("WM_DELETE_WINDOW", self.close)
         if home.FROZEN:
-            root.after(300, self.offer_models)  # once the window is up
+            root.after(300, self.first_offer)  # once the window is up
+
+    def first_offer(self):
+        """Offers the download on the first launch only. After that, Make notes asks when it needs them."""
+        if not self.settings["asked_models"]:
+            self.settings["asked_models"] = True
+            write_settings(self.folder, self.settings)
+            self.offer_models()
 
     def t(self, text, *values):
         return ui_text.say(self.app_language.get(), text, *values)
@@ -335,9 +350,6 @@ class App:
         if not self.made or self.busy:
             self.after_done.grid_remove()
 
-        self.get_models = ttk.Button(frame, text=self.t("Download models (1.1 GB)"), command=self.offer_models)
-        self.get_models.grid(row=7, column=0, columnspan=2, sticky="w", pady=(10, 0))
-
         self.options = options = ttk.Frame(frame)
         options.grid(row=8, column=0, columnspan=2, sticky="ew")
         options.columnconfigure((0, 1), weight=1)
@@ -394,8 +406,9 @@ class App:
         self.preferences = ttk.Frame(options)
         self.preferences.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(12, 0))
         self.preferences.columnconfigure(0, weight=1)
+        ttk.Separator(self.preferences).grid(row=0, column=0, sticky="ew", pady=(0, 8))  # sets the buttons apart
         everyday = ttk.Frame(self.preferences)  # what people change most, one line each
-        everyday.grid(row=0, column=0, sticky="ew")
+        everyday.grid(row=1, column=0, sticky="ew")
         everyday.columnconfigure(1, weight=1)
 
         def named(row, text):
@@ -435,12 +448,24 @@ class App:
         ttk.Button(where, text="✕", width=0, command=self.reset_folder).grid(row=0, column=2, padx=(4, 0))
         self.show_folder()
 
+        self.notes = {}
+        _, keeping_models = named(4, self.t("Models"))  # download them, or open the folder they are in
+        self.get_models = ttk.Button(keeping_models, command=self.models_button)
+        self.get_models.pack(side="left")
+        ttk.Button(keeping_models, text="ⓘ", width=0, style="Info.TButton", command=lambda: self.show("models")).pack(
+            side="left", anchor="n")
+        self.notes["models"] = about_models = ttk.Frame(everyday)
+        about_models.grid(row=5, column=0, columnspan=2, sticky="w")
+        ttk.Label(about_models, style="Quiet.TLabel", wraplength=width, text=self.t(
+            "Speech, screen and translation models: 1.1 GB from Hugging Face and argos-net.com.")).pack(anchor="w")
+        ttk.Button(about_models, text=self.t("Where they come from"), command=lambda: webbrowser.open(
+            home.PAGE + "/blob/main/TECHNICAL.md#models-and-credits")).pack(anchor="w", pady=(4, 0))
+
         self.more = ttk.Button(self.preferences, style="Section.TButton", command=lambda: self.show("advanced"))
-        self.more.grid(row=1, column=0, sticky="w", pady=(8, 0))
+        self.more.grid(row=2, column=0, sticky="w", pady=(8, 0))
         inside = width - round(16 * self.scale)
         self.advanced = advanced = ttk.Frame(self.preferences, padding=(round(16 * self.scale), 4, 0, 4))
-        advanced.grid(row=2, column=0, sticky="ew")
-        self.notes = {}
+        advanced.grid(row=3, column=0, sticky="ew")
 
         def explained(row, key, label, variable, explanation, **more):
             """A tick box with a small mark beside it that shows what it does."""
@@ -467,6 +492,8 @@ class App:
         ttk.Checkbutton(advanced, text=self.t("Keep screenshots"), variable=self.pictures).grid(
             row=5, column=0, sticky="w", pady=2)
         self.link_settings = (keeping,)
+        if localai:
+            localai.rows(self, advanced, 6, dropdown)
 
         if not links:  # nothing to keep a history of, and no downloads to file
             for piece in self.link_settings:
@@ -639,10 +666,9 @@ class App:
         else:
             self.picked.pack_forget()
         self.show_activity()
-        if self.models_missing() and not self.downloading:
-            self.get_models.grid()
-        else:
-            self.get_models.grid_remove()
+        missing = self.models_missing()
+        self.get_models["text"] = self.t("Download (1.1 GB)") if missing else self.t("Open folder")
+        self.get_models["state"] = "disabled" if missing and self.downloading else "normal"
 
     def fill(self):
         self.past = history.history(self.folder)
@@ -726,6 +752,12 @@ class App:
                   wraplength=round(320 * self.scale), justify="center", anchor="center").grid(
                       row=4, column=0, columnspan=2, pady=(12, 0))
         window.focus_set()
+
+    def models_button(self):
+        if self.models_missing():
+            self.offer_models()
+        else:
+            open_path(notes.MODELS)
 
     def offer_models(self):
         """The built program arrives without models and asks before it fetches them."""
@@ -898,6 +930,8 @@ class App:
                    self.better.get() and not self.downloading)
         extras = {"pictures": self.pictures.get(), "output": self.output.get(), "include": self.included(),
                   "gpu": self.gpu.get(), "originals": self.originals.get()}
+        if localai:
+            extras.update(localai.extras(self.folder, self.gpu.get()))
         threading.Thread(target=self.work, args=(link, videos, self.notes_folder(), self.keep.get(), extras,
                                                  self.stop, choices), daemon=True).start()
 

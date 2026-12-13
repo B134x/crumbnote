@@ -10,9 +10,8 @@ from pathlib import Path
 os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 from huggingface_hub import snapshot_download
 
-from home import HOME
+from home import MODELS
 
-MODELS = HOME / "models"
 # Each model is one fixed revision. Its files carry the publisher's checksums at that revision:
 # SHA-256 (64 characters) for large files, git's blob id (40 characters) for the rest.
 SPEECH = ("small", "Systran/faster-whisper-small", "536b0662742c02347bc0e980a01041f333bce120",
