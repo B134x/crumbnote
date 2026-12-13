@@ -57,7 +57,7 @@ class IndonesianOnScreen(unittest.TestCase):
     def test_indonesian_captions_in_an_english_video_are_left_as_they_are(self):
         captions = ["Silakan keluar dari aplikasi", "Klik untuk melanjutkan", "Simpan perubahan Anda",
                     "Lanjutkan pembayaran", "Buka pengaturan akun"]
-        english = ["Save your changes", "Dan reads the data in Kenya"]
+        english = ["Save your changes", "Dan reads the data in Kenya", "Hari and Sandi explain"]
         with mock.patch.object(translate, "Translator") as into_indonesian, \
                 mock.patch.object(translate, "ManyTranslator"):
             into_indonesian.return_value.return_value = {line: "x " + line for line in english}

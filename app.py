@@ -936,7 +936,7 @@ class App:
                                                  self.stop, choices), daemon=True).start()
 
     def work(self, link, videos, folder, keep_video, extras, stop, choices):
-        done, problems, cancelled = [], [], False
+        done, problems, cancelled, remarks = [], [], False, {}
         jobs = [link] if link else videos
         for number, job in enumerate(jobs, 1):
             name = None if link else job.name
@@ -963,7 +963,8 @@ class App:
                 problems.append((name, problem.text, problem.values))
             except Exception as error:  # a damaged file must not leave the window stuck
                 problems.append((name, None, (type(error).__name__,)))
-        remark = getattr(extras.get("local"), "remark", "")
+            remarks[getattr(extras.get("local"), "remark", "")] = True  # in order, each said once
+        remark = " ".join(filter(None, remarks))
         self.root.after(0, lambda: self.finish(done, problems, cancelled, remark))
 
     def finish(self, done, problems, cancelled=False, remark=""):

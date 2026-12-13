@@ -62,8 +62,8 @@ INDONESIAN = frozenset("""yang untuk dengan tidak akan pada juga sudah belum bis
 jika kalau karena supaya oleh dalam lebih sangat hanya masih sedang telah harus dapat bagaimana kenapa siapa kapan
 semua setiap sebelum sesudah setelah saat ketika lalu kemudian tetapi namun serta sebagai secara tanpa hingga sampai
 tentang kepada terhadap antara seperti bahwa maka saja jangan silakan mohon tolong terima kasih selamat pagi siang
-malam hari besok kemarin masuk keluar daftar simpan hapus kirim batal lanjut lanjutkan kembali pilih cari buka tutup
-unduh unggah bagikan gratis bayar harga akun sandi pengguna aplikasi pengaturan bantuan pesan berhasil gagal periksa
+malam besok kemarin masuk keluar daftar simpan hapus kirim batal lanjut lanjutkan kembali pilih buka tutup
+unduh unggah bagikan gratis bayar harga akun pengguna aplikasi pengaturan bantuan pesan berhasil gagal periksa
 tampilkan ubah tambah kurang buat klik perubahan pembayaran""".split())
 # Short ones that can be a name or part of one; it takes two of them.
 ALSO_INDONESIAN = frozenset("dan di ke dari ini itu ada apa atau".split())

@@ -437,6 +437,8 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
     if not all(file.is_file() for file in needed):
         raise Problem("A model is missing. Run get_model.py first.")
     _, speech_card, screen_card = card() if gpu else (False, False, False)
+    if local:
+        local.remark = ""  # one model serves several files; each has its own warnings
     held = contextlib.closing(local) if local else contextlib.nullcontext()  # the model is let go however this ends
     with held, tempfile.TemporaryDirectory(prefix="crumbnote-") as work:
         speech, heard, doubted = [], None, set()
