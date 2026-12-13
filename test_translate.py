@@ -80,6 +80,68 @@ class Empty(unittest.TestCase):
             self.assertEqual(translate.translate(["Halo semua", "Apa kabar"], [], "id", "en"), {"Apa kabar": "How are you"})
 
 
+class Unreadable(unittest.TestCase):
+    def test_an_answer_with_an_unknown_word_mark_is_no_translation(self):
+        with mock.patch.object(translate, "ManyTranslator") as many:
+            many.return_value.return_value = {"Halo semua": "Hello <unk>", "Apa kabar": "How ⁇ you",
+                                              "Selamat pagi": "Good morning"}
+            done = translate.translate(["Halo semua", "Apa kabar", "Selamat pagi"], [], "id", "en")
+        self.assertEqual(done, {"Selamat pagi": "Good morning"})
+
+    def test_the_other_model_gets_a_try_at_a_line_that_came_back_broken(self):
+        with mock.patch.object(translate, "Translator") as english, mock.patch.object(translate, "ManyTranslator") as many:
+            english.return_value.return_value = {"Check the owner": "Periksa <unk>"}
+            many.return_value.return_value = {"Check the owner": "Periksa pemiliknya"}
+            self.assertEqual(translate.translate(["Check the owner"], [], "en"),
+                             {"Check the owner": "Periksa pemiliknya"})
+
+
+class Javanese(unittest.TestCase):
+    def test_the_standard_translator_is_not_asked_to_read_it(self):
+        with mock.patch.object(translate, "Translator") as english, mock.patch.object(translate, "ManyTranslator") as many:
+            many.return_value.return_value = {"登录规则": "Login rules"}
+            done = translate.translate(["sugeng rawuh kabeh"], ["登录规则", "Priksa aturan mlebu"], "jw", "en")
+        many.return_value.assert_called_once_with({"登录规则": "zh"}, "en")
+        english.assert_not_called()
+        self.assertEqual(done, {"登录规则": "Login rules"})
+
+
+class EnglishOnScreen(unittest.TestCase):
+    def test_english_captions_in_an_indonesian_video_are_known_as_english(self):
+        self.assertEqual(translate.source_of("Type your question and press send", "id"), "en")
+        self.assertEqual(translate.source_of("Aturan masuk", "id"), "id")
+        self.assertEqual(translate.source_of("Cara pakai the prompt ini", "id"), "id")
+        self.assertEqual(translate.source_of("Upload the photo of your homework", "jw"), "en")
+
+    def test_they_are_not_translated_into_english(self):
+        with mock.patch.object(translate, "ManyTranslator") as many:
+            many.return_value.return_value = {}
+            translate.translate([], ["Type your question and press send"], "id", "en")
+        many.assert_not_called()
+
+
+class AppOnScreen(unittest.TestCase):
+    def test_into_english_an_english_line_handed_back_is_left_alone_and_captions_are_kept(self):
+        answers = {"Ask ChatGPT": "Ask the chat", "Study General Math": "General study of math",
+                   "Coba sekarang": "Try now", "Diskon besar": "Big discount",
+                   "Cara pakai ChatGPT Plus": "How to use ChatGPT Plus",
+                   "output kebutuhan model": "output model needs"}
+        with mock.patch.object(translate, "ManyTranslator") as many:
+            many.return_value.return_value = answers
+            done = translate.translate([], list(answers), "id", "en")
+        self.assertEqual(sorted(done), ["Cara pakai ChatGPT Plus", "Coba sekarang", "Diskon besar",
+                                        "output kebutuhan model"])
+
+
+class Repeats(unittest.TestCase):
+    def test_a_translation_that_only_repeats_the_line_is_left_out(self):
+        with mock.patch.object(translate, "ManyTranslator") as many:
+            many.return_value.return_value = {"Gauth Al Pro": "by Gauth Al Pro", "Dot products": "Dot Products",
+                                              "Kartu belajar": "Study cards"}
+            done = translate.translate([], ["Gauth Al Pro", "Dot products", "Kartu belajar"], "id", "en")
+        self.assertEqual(done, {"Kartu belajar": "Study cards"})
+
+
 class Sources(unittest.TestCase):
     def test_the_letters_show_chinese_and_japanese(self):
         self.assertEqual(translate.source_of("ログイン画面", "en"), "ja")

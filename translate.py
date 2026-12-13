@@ -75,6 +75,22 @@ def indonesian(line):
         any(len(word) > 6 and word.endswith(("kan", "nya")) for word in found)
 
 
+# More words that show a caption is Indonesian, too loose to decide anything else by.
+CAPTION = frozenset("""cara sama bukan lagi buat nih udah gak nggak tapi aja bisa jadi biar belum mau perlu punya apakah
+mengapa jawaban soal materi belajar baru baris kolom kali hasil jika maka sesuai""".split())
+
+
+# Words plain English captions have and Indonesian and Javanese ones do not; it takes two of them.
+ENGLISH = frozenset("""the you your and of to is are for with this that how what not can will our from they was were
+have has been please""".split())
+
+
+def looks_indonesian(line):
+    found = set(re.findall(r"[a-z]+", line.lower()))
+    return indonesian(line) or bool(found & (ALSO_INDONESIAN | CAPTION)) or \
+        any(re.fullmatch(r"(ke|pe|ber)[a-z]{3,}an", word) for word in found)  # kebutuhan, penjelasan
+
+
 def source_of(line, spoken):
     """The language a line of screen text is in. Chinese and Japanese show in the letters. Latin letters
     follow the speech in an Indonesian or Javanese video; otherwise they are English unless plainly Indonesian."""
@@ -82,7 +98,28 @@ def source_of(line, spoken):
         return "ja"
     if HAN.search(line):
         return "ja" if spoken == "ja" else "zh"
-    return {"id": "id", "jw": "jv"}.get(spoken) or ("id" if indonesian(line) else "en")
+    if indonesian(line):
+        return "id"
+    if len(set(re.findall(r"[a-z]+", line.lower())) & ENGLISH) > 1:
+        return "en"
+    return {"id": "id", "jw": "jv"}.get(spoken, "en")
+
+
+def broken(text):
+    """The marks a standard model leaves where it has no word. Such a line is not translated."""
+    return "<unk>" in text or "⁇" in text
+
+
+def repeats(line, other):
+    """Whether a "translation" is the line over again, at most with a small word put in front."""
+    bare = lambda text: re.sub(r"^(by|the|and) ", "", " ".join(re.findall(r"\w+", text.lower())))
+    return bare(line) == bare(other)
+
+
+def handed_back(line, other):
+    """Whether half the words or more came back as they went in."""
+    words, kept = re.findall(r"[a-z]+", line.lower()), set(re.findall(r"[a-z]+", other.lower()))
+    return 0 < len(words) <= 2 * sum(word in kept for word in words)
 
 
 def translate(speech, screen, spoken, target="id", folders=(MODEL, MANY), device="cpu"):
@@ -100,7 +137,8 @@ def translate(speech, screen, spoken, target="id", folders=(MODEL, MANY), device
     # Every spoken line with a letter in it is translated. Code and lone words on screen are left as they are.
     spoken_lines = set(speech)
     wanted = {line: source for line, source in wanted.items()
-              if worth_it(line) or (line in spoken_lines and any(map(str.isalpha, line)))}
+              if source != "jv"  # the standard models cannot read Javanese, so it stays as heard
+              and (worth_it(line) or (line in spoken_lines and any(map(str.isalpha, line))))}
     done = {}
     english = [line for line, source in wanted.items() if source == "en" and target == "id"]
     others = {line: source for line, source in wanted.items() if line not in english}
@@ -108,10 +146,18 @@ def translate(speech, screen, spoken, target="id", folders=(MODEL, MANY), device
         done.update(Translator(folders[0], device)(english))
         # That model sometimes hands a line back as it was. The other one gets a try at those.
         plain = lambda text: re.sub(r"\W", "", text.lower())
-        others.update({line: "en" for line in english if plain(done.get(line, line)) == plain(line)})
+        others.update({line: "en" for line in english
+                       if plain(done.get(line, line)) == plain(line) or broken(done.get(line, ""))})
     if others:
         done.update(ManyTranslator(folders[1], device)(others, target))
-    return {line: other for line, other in done.items() if other}  # nothing back leaves the line as it was
+    # An Indonesian video can show an English app. Into English, a caption that nothing marks as Indonesian and
+    # that comes back half unchanged was English already.
+    english_app = {line for line, source in wanted.items()
+                   if target == "en" and source == "id" and line not in spoken_lines and not looks_indonesian(line)}
+    # Nothing back, a broken answer or the line said again leaves the line as it was.
+    return {line: other for line, other in done.items()
+            if other and not broken(other) and not repeats(line, other)
+            and not (line in english_app and handed_back(line, other))}
 
 
 class Translator:
