@@ -290,11 +290,11 @@ class BothLanguages(unittest.TestCase):
                          "1\n00:00:00,000 --> 00:00:02,000\nHalo semua\nHello everyone\n\n"
                          "2\n00:00:02,000 --> 00:00:03,000\nServer\n")
 
-    def test_long_lines_stay_two_rows_a_language_and_lose_no_words(self):
+    def test_long_lines_stay_one_row_a_language_and_lose_no_words(self):
         said, other = " ".join(["satu"] * 40), " ".join(["one"] * 25)
         page = notes.subtitles([(0, said, 9)], {said: other}, originals=True)
         blocks = [block.split("\n")[2:] for block in page.strip().split("\n\n")]
-        self.assertTrue(all(len(rows) <= 4 and all(len(row) <= 42 for row in rows) for rows in blocks))
+        self.assertTrue(all(len(rows) <= 2 and all(len(row) <= 42 for row in rows) for rows in blocks))
         self.assertEqual(page.count("satu"), 40)
         self.assertGreaterEqual(page.count("one"), 25)
 
@@ -344,6 +344,11 @@ class Doubtful(unittest.TestCase):
         page = notes.build("a", [(0, "gumam", 1)], [], {"gumam": "mumble"}, target="en", include=("said",),
                            originals=False, doubted={"gumam"})
         self.assertIn("mumble *(unsure)*", page)
+
+
+class LongCues(unittest.TestCase):
+    def test_a_subtitle_leaves_the_picture_after_seven_seconds(self):
+        self.assertEqual(notes.subtitles([(1, "sung slowly", 20)], {}), "1\n00:00:01,000 --> 00:00:08,000\nsung slowly\n")
 
 
 class Lists(unittest.TestCase):

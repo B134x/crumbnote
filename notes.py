@@ -39,6 +39,7 @@ AUDIO_TYPES = (".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aac", ".flac")  # voic
 EVERY = 1.5  # seconds between looks at the screen
 NEW_WORDS = 5  # this many new words make a new screen; short changing captions stay below it
 CHANGED = 30  # average brightness change that means a different picture
+LONGEST = 7  # seconds a subtitle may stay; sung lines can otherwise hang on the picture
 UNSURE = 0.7  # below this average word probability a line is marked; clear speech stayed above 0.8 in testing
 
 
@@ -248,21 +249,22 @@ def cue_time(seconds):
     return f"{whole // 3600:02d}:{whole // 60 % 60:02d}:{whole % 60:02d},{thousandths:03d}"
 
 
-def subtitle_pieces(text):
-    """text cut into pieces of up to two rows each, as a subtitle shows them."""
+def subtitle_pieces(text, tall=2):
+    """text cut into pieces of up to tall rows each, as a subtitle shows them."""
     text = " ".join(text.split()).replace("-->", "→")
     # Chinese and Japanese letters are about twice as wide and have no spaces to break at.
     rows = textwrap.wrap(text, 20 if re.search(f"[{UNSPACED}]", text) else 42)
-    return ["\n".join(rows[i:i + 2]) for i in range(0, len(rows), 2)]
+    return ["\n".join(rows[i:i + tall]) for i in range(0, len(rows), tall)]
 
 
 def subtitles(speech, translated, originals=False):
     """SubRip (.srt) text. A long line becomes several subtitles that share its time by length. With the
-    originals kept, each subtitle shows the original above its translation."""
+    originals kept, each subtitle shows one row of the original above one row of its translation."""
     cues = []
     for start, text, end in speech:
         other = translated.get(text, text)
-        versions = [subtitle_pieces(v) for v in ([text, other] if originals and other != text else [other])]
+        both = originals and other != text
+        versions = [subtitle_pieces(v, 1 if both else 2) for v in ([text, other] if both else [other])]
         versions = [pieces for pieces in versions if pieces]
         # The languages move in step; when one runs out first, its last piece stays up.
         pieces = ["\n".join(v[min(i, len(v) - 1)] for v in versions) for i in range(max(map(len, versions), default=0))]
@@ -270,7 +272,7 @@ def subtitles(speech, translated, originals=False):
         for piece in pieces:
             begins = start + (end - start) * passed / total
             passed += len(piece)
-            cues.append((begins, start + (end - start) * passed / total, piece))
+            cues.append((begins, min(start + (end - start) * passed / total, begins + LONGEST), piece))
     return "\n".join(f"{number}\n{cue_time(a)} --> {cue_time(b)}\n{piece}\n"
                      for number, (a, b, piece) in enumerate(cues, 1))
 
