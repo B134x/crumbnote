@@ -77,6 +77,7 @@ TEXT = {
         "Model swara, layar lan terjemahan: 1,1 GB saka Hugging Face lan argos-net.com.",
         "Model suara, layar, dan terjemahan: 1,1 GB dari Hugging Face dan argos-net.com."),
     "Where they come from": ("模型来源", "入手元", "Asale model", "Sumber model"),
+    "FAQ": ("常见问题", "よくある質問", "Pitakonan umum", "Tanya jawab"),
     "Check for updates": ("查看更新", "更新を確認", "Priksa versi anyar", "Cek pembaruan"),
     "Keep original": ("保留原文", "原文も残す", "Simpen asline", "Simpan aslinya"),
     "Copy address": ("复制地址", "アドレスをコピー", "Salin alamat", "Salin alamat"),

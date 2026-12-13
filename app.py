@@ -172,6 +172,7 @@ def about_links(folder, page=home.PAGE):
                 ("Licences", first("licenses", "LICENSE")), ("GitHub", page)]
     if page:
         links_to.append(("Check for updates", page + "/releases/latest"))  # opened on a click, never by itself
+        links_to.append(("FAQ", page + "/blob/main/FAQ.md"))
     return [(label, target) for label, target in links_to if target]
 
 
@@ -796,9 +797,10 @@ class App:
             row=2, column=1, sticky="w", pady=(8, 0))
         row = ttk.Frame(body)
         row.grid(row=3, column=0, columnspan=2, pady=(16, 0))
-        for label, target in about_links(home.HOME):
+        for number, (label, target) in enumerate(about_links(home.HOME)):
             command = (lambda target=target: webbrowser.open(target) if isinstance(target, str) else open_path(target))
-            ttk.Button(row, text=self.t(label), command=command).pack(side="left", padx=(0, 8))
+            ttk.Button(row, text=self.t(label), command=command).grid(  # three to a row keeps the window narrow
+                row=number // 3, column=number % 3, sticky="ew", padx=4, pady=4)
         ttk.Label(body, text=self.t("Check notes and translations before you rely on them. Use only videos you have "
                                     "the right to use. No warranty."), style="Quiet.TLabel",
                   wraplength=round(320 * self.scale), justify="center", anchor="center").grid(

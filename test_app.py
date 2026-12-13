@@ -38,7 +38,7 @@ class Words(unittest.TestCase):
     def test_every_text_has_all_app_languages(self):
         found = set(shown_texts()) | set(notes.LANGUAGES) | {text for pair in app.OUTPUTS.values() for text in pair}
         found |= set(app.INCLUDES.values())
-        found |= {"How it works", "Licences", "GitHub", "Check for updates"}
+        found |= {"How it works", "Licences", "GitHub", "Check for updates", "FAQ"}
         found |= {app.card_notice(*state) for state in itertools.product((True, False), repeat=3)}
         found |= set(app.unavailable(None, [Path("a.mp3")]).values())
         self.assertGreater(len(found), 30)
@@ -284,7 +284,8 @@ class About(unittest.TestCase):
             self.assertEqual(found, [("How it works", Path(folder, "TECHNICAL.md")),
                                      ("Licences", Path(folder, "licenses")),
                                      ("GitHub", "https://example.org/crumbnote"),
-                                     ("Check for updates", "https://example.org/crumbnote/releases/latest")])
+                                     ("Check for updates", "https://example.org/crumbnote/releases/latest"),
+                                     ("FAQ", "https://example.org/crumbnote/blob/main/FAQ.md")])
 
 
 class Listening(unittest.TestCase):

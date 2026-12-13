@@ -84,6 +84,7 @@ The arrow in the bottom right corner opens the language, **Translate to** and **
 
 | Page | What is in it |
 |---|---|
+| [Questions and answers](FAQ.md) | What works, what does not, and how to use it |
 | [Technical notes](TECHNICAL.md) | Languages, accuracy, speed, models and privacy |
 | [Security](SECURITY.md) | How to report a problem |
 | [Licence](LICENSE) | MIT |
