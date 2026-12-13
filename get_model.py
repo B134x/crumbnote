@@ -70,12 +70,14 @@ def checksum(path, expected):
 
 def get(name, repo, revision, files):
     folder = MODELS / name
+    (folder / "checked").unlink(missing_ok=True)  # until the files that are there now have passed
     snapshot_download(repo, revision=revision, local_dir=folder, allow_patterns=list(files), token=False)
     wrong = [file for file, expected in files.items() if checksum(folder / file, expected) != expected]
     if wrong:
         for file in wrong:  # so the app cannot pick up a file that failed
             (folder / file).unlink()
         sys.exit(f"The model in {folder} failed its check and these files were deleted: " + ", ".join(wrong))
+    (folder / "checked").write_text("Passed its check.\n", encoding="utf-8")
     return folder
 
 

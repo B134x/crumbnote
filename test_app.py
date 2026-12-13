@@ -1,5 +1,6 @@
 """Preferences and the window's words in other languages. Run: python -m unittest"""
 import ast
+import hashlib
 import itertools
 import string
 import tempfile
@@ -112,6 +113,26 @@ class ModelsFolder(unittest.TestCase):
 
     def test_from_source_the_models_stay_beside_the_code(self):
         self.assertEqual(app.home.models_folder(Path("here"), "local", built=False), Path("here", "models"))
+
+
+class BiggerModel(unittest.TestCase):
+    def test_it_is_used_only_after_its_files_passed_their_check(self):
+        import get_model
+        with tempfile.TemporaryDirectory() as folder:
+            better = Path(folder, "medium")
+            better.mkdir()
+            for name in notes.BETTER_FILES:
+                (better / name).write_bytes(b"junk")
+            with mock.patch.object(notes, "BETTER", better):
+                self.assertFalse(notes.have_better())  # a download cancelled before the check leaves this
+                files = {name: hashlib.sha256(b"junk").hexdigest() for name in notes.BETTER_FILES}
+                with mock.patch.object(get_model, "MODELS", Path(folder)), \
+                        mock.patch.object(get_model, "snapshot_download"):
+                    get_model.get("medium", "repo", "rev", files)
+                    self.assertTrue(notes.have_better())
+                    with self.assertRaises(SystemExit):
+                        get_model.get("medium", "repo", "rev", dict.fromkeys(notes.BETTER_FILES, "0" * 64))
+                self.assertFalse(notes.have_better())
 
 
 class DataFolder(unittest.TestCase):

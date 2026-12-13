@@ -93,7 +93,8 @@ def finish(command, stop=None, timeout=None, encoding=None):
 
 
 def have_better():
-    return all((BETTER / name).is_file() for name in BETTER_FILES)
+    """Whether the bigger speech model is here and passed its check: files alone may be a cancelled download."""
+    return (BETTER / "checked").is_file() and all((BETTER / name).is_file() for name in BETTER_FILES)
 
 
 def listen_as(language, better):
