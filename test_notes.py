@@ -189,7 +189,7 @@ class Outputs(unittest.TestCase):
         screens = [({"time": 0, "lines": ["Aturan masuk", "Server"]}, None),
                    ({"time": 3, "lines": ["Aturan masuk", "Data"]}, None)]
         self.assertEqual(notes.plain_text(speech, screens, {"Halo semua": "Hello everyone"}),
-                         "Hello everyone\n\nAturan masuk\nServer\nData\n")
+                         "What's said\nHello everyone\n\nWhat's on screen\nAturan masuk\nServer\nData\n")
 
     def test_a_second_file_never_overwrites_the_first(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -302,6 +302,16 @@ class BothLanguages(unittest.TestCase):
 class Spacing(unittest.TestCase):
     def test_text_is_not_spaced_out_when_no_line_changed(self):
         self.assertEqual(notes.plain_text([(0, "a", 1), (1, "b", 2)], [], {"a": "a"}, originals=True), "a\nb\n")
+
+
+class Headings(unittest.TestCase):
+    def test_a_text_file_with_both_parts_names_each(self):
+        screens = [({"time": 0, "lines": ["on the screen"]}, None)]
+        self.assertEqual(notes.plain_text([(0, "spoken", 1)], screens, {}),
+                         "What's said\nspoken\n\nWhat's on screen\non the screen\n")
+
+    def test_a_single_part_has_no_heading(self):
+        self.assertEqual(notes.plain_text([(0, "spoken", 1)], [], {}), "spoken\n")
 
 
 class Lists(unittest.TestCase):

@@ -231,8 +231,12 @@ def plain_text(speech, screens, translated, originals=False):
         shown = set(look["lines"])
     changed = any(line != other for line, other in translated.items())
     between = "\n\n" if originals and changed else "\n"
-    parts = [between.join(map(entry, lines)) for lines in ([text for _, text, *_ in speech], seen)]
-    return "\n\n".join(part for part in parts if part) + "\n"
+    said = [text for _, text, *_ in speech]
+    parts = [(title, between.join(map(entry, lines))) for title, lines in (("What's said", said), ("What's on screen", seen))
+             if lines]
+    if len(parts) > 1:  # one part needs no name
+        return "\n\n".join(f"{title}\n{body}" for title, body in parts) + "\n"
+    return "".join(body for _, body in parts) + "\n"
 
 
 def cue_time(seconds):
