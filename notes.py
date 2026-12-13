@@ -176,7 +176,7 @@ def language_line(spoken, chosen):
 
 
 def build(name, speech, screens, translated=None, remark="", heard="", target="id", include=("said", "screen"), originals=True,
-          recording=False, doubted=()):
+          recording=False, doubted=(), points=()):
     """translated maps an original line to its translation into target; remark is a line about that,
     heard about the speech."""
     translated = {line: other for line, other in (translated or {}).items() if other != line}
@@ -201,6 +201,9 @@ def build(name, speech, screens, translated=None, remark="", heard="", target="i
         page += [heard, ""]
     if any(text in doubted for _, text, *_ in speech):
         page += ["Lines marked (unsure) are ones the speech model doubted. Check them against the sound.", ""]
+    if points:  # (time, point) pairs from a local model
+        page += ["## Summary", "", "Written by a local model. Check it against the words below.", ""]
+        page += [f"- {escape(point)} ({when})" for when, point in points] + [""]
     if "said" in include:
         page += ["## What's said", ""]
     for start, text, *_ in speech:
@@ -223,7 +226,7 @@ def build(name, speech, screens, translated=None, remark="", heard="", target="i
     return "\n".join(page)
 
 
-def plain_text(speech, screens, translated, originals=False, doubted=()):
+def plain_text(speech, screens, translated, originals=False, doubted=(), points=()):
     """The words alone: what is said, then what is on screen. A translation takes each line's place, or
     goes under it when the originals are kept, with a blank line between pairs."""
     def entry(line):
@@ -239,6 +242,8 @@ def plain_text(speech, screens, translated, originals=False, doubted=()):
     said = [text for _, text, *_ in speech]
     parts = [(title, between.join(map(entry, lines))) for title, lines in (("What's said", said), ("What's on screen", seen))
              if lines]
+    if points:
+        parts.insert(0, ("Summary", "\n".join(f"- {point} ({when})" for when, point in points)))
     if len(parts) > 1:  # one part needs no name
         return "\n\n".join(f"{title}\n{body}" for title, body in parts) + "\n"
     return "".join(body for _, body in parts) + "\n"
@@ -447,7 +452,7 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
         screens = (pick_screens(watch(video, work, progress, stop, screen_card,
                                       lambda: progress("Graphics card failed, using the processor")))
                    if "screen" in include else [])
-        translated, remark = {}, ""
+        translated, remark, points = {}, "", []
         if target and spoken in translate.SPOKEN:
             progress("Translating")
             said = [text for _, text, *_ in speech]
@@ -472,6 +477,8 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
                 raise Problem("This speech language cannot be translated. Choose None under Translate to.")
             remark = "Not translated: Crumbnote cannot translate this speech language."
         if local and speech and output != "srt":  # subtitles stay line by line
+            wanted = target if translated else translate.CODES.get(spoken, "en")
+            points = local.summary(speech, wanted, progress, stop)
             speech, translated, doubted = local.tidy(speech, translated, doubted, progress, stop)
         if local and local.remark:
             remark = f"{remark} {local.remark}".strip()
@@ -479,7 +486,7 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
         if output != "md":
             path = free_path(video, target if translated else "", f".{output}", into)
             page = (subtitles(speech, translated, originals) if output == "srt" else
-                    plain_text(speech, [(look, None) for look in screens], translated, originals, doubted))
+                    plain_text(speech, [(look, None) for look in screens], translated, originals, doubted, points))
             path.write_text(page, encoding="utf-8")
             return path
         name = free_name(video, into)
@@ -492,6 +499,6 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
             placed.append((look, f"{folder.name}/{picture}"))
         path = into / f"{name}.md"
         heard = language_line(spoken, language) if speech else ""
-        path.write_text(build(name, speech, placed, translated, remark, heard, target or "id", include, originals, recording, doubted),
+        path.write_text(build(name, speech, placed, translated, remark, heard, target or "id", include, originals, recording, doubted, points),
                         encoding="utf-8")
     return path

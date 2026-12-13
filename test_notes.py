@@ -351,6 +351,16 @@ class LongCues(unittest.TestCase):
         self.assertEqual(notes.subtitles([(1, "sung slowly", 20)], {}), "1\n00:00:01,000 --> 00:00:08,000\nsung slowly\n")
 
 
+class SummaryOnTop(unittest.TestCase):
+    def test_notes_and_text_files_put_it_above_the_words_and_mark_it_as_machine_written(self):
+        page = notes.build("a", [(0, "spoken", 1)], [], include=("said",), points=[("0:00", "A *point*")])
+        self.assertLess(page.index("## Summary"), page.index("## What's said"))
+        self.assertIn("Written by a local model.", page)
+        self.assertIn("- A \\*point\\* (0:00)", page)
+        self.assertEqual(notes.plain_text([(0, "spoken", 1)], [], {}, points=[("0:00", "A point")]),
+                         "Summary\n- A point (0:00)\n\nWhat's said\nspoken\n")
+
+
 class Lists(unittest.TestCase):
     def test_a_line_from_the_screen_cannot_start_a_list_of_its_own(self):
         for line, written in [("1. Check the owner", "1\\. Check the owner"), ("2) Again", "2\\) Again"),
