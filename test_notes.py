@@ -427,6 +427,24 @@ class SummaryOnTop(unittest.TestCase):
                          "Summary\n- A point (0:00)\n\nWhat's said\nspoken\n")
 
 
+class ExtendedSummary(unittest.TestCase):
+    SPEECH = [(0, "we start with the plan", 3)]
+    PARAGRAPHS = ["The video starts with a plan.", "1. Then the budget."]
+
+    def test_paragraphs_sit_above_the_points_and_are_said_to_be_unchecked(self):
+        page = notes.build("a", self.SPEECH, [], include=("said",), points=[("0:00", "The plan")],
+                           synopsis=self.PARAGRAPHS)
+        self.assertEqual(page.count("## Summary"), 1)
+        self.assertIn("The paragraphs cite no times, so nothing checked them against the recording.", page)
+        self.assertIn("\nThe video starts with a plan.\n\n1\\. Then the budget.\n\n- The plan (0:00)\n", page)
+        alone = notes.build("a", self.SPEECH, [], include=("said",), synopsis=self.PARAGRAPHS)
+        self.assertIn("Nothing checked these paragraphs against the recording", alone)
+
+    def test_a_text_file_has_them_under_summary(self):
+        text = notes.plain_text(self.SPEECH, [], {}, points=[("0:00", "The plan")], synopsis=["A plan.", "A budget."])
+        self.assertTrue(text.startswith("Summary\nA plan.\n\nA budget.\n\n- The plan (0:00)\n\nWhat's said\n"), text)
+
+
 class Lists(unittest.TestCase):
     def test_a_line_from_the_screen_cannot_start_a_list_of_its_own(self):
         for line, written in [("1. Check the owner", "1\\. Check the owner"), ("2) Again", "2\\) Again"),
