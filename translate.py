@@ -57,14 +57,32 @@ def worth_it(line):
     return not re.search(r"[/=_{}<>;]|\(\)", line) and len(re.findall(r"[A-Za-z]{2,}", line)) >= 2
 
 
+# Words that are Indonesian and nothing else, so a caption holding one is not mistaken for English.
+INDONESIAN = frozenset("""yang untuk dengan tidak akan pada juga sudah belum bisa anda kamu saya kami kita mereka adalah
+jika kalau karena supaya oleh dalam lebih sangat hanya masih sedang telah harus dapat bagaimana kenapa siapa kapan
+semua setiap sebelum sesudah setelah saat ketika lalu kemudian tetapi namun serta sebagai secara tanpa hingga sampai
+tentang kepada terhadap antara seperti bahwa maka saja jangan silakan mohon tolong terima kasih selamat pagi siang
+malam hari besok kemarin masuk keluar daftar simpan hapus kirim batal lanjut lanjutkan kembali pilih cari buka tutup
+unduh unggah bagikan gratis bayar harga akun sandi pengguna aplikasi pengaturan bantuan pesan berhasil gagal periksa
+tampilkan ubah tambah kurang buat klik perubahan pembayaran""".split())
+# Short ones that can be a name or part of one; it takes two of them.
+ALSO_INDONESIAN = frozenset("dan di ke dari ini itu ada apa atau".split())
+
+
+def indonesian(line):
+    found = set(re.findall(r"[a-z]+", line.lower()))
+    return bool(found & INDONESIAN) or len(found & ALSO_INDONESIAN) > 1 or \
+        any(len(word) > 6 and word.endswith(("kan", "nya")) for word in found)
+
+
 def source_of(line, spoken):
-    """The language a line of screen text is in. Chinese and Japanese show in the letters;
-    Latin letters follow the speech: Indonesian or Javanese in such a video, otherwise English."""
+    """The language a line of screen text is in. Chinese and Japanese show in the letters. Latin letters
+    follow the speech in an Indonesian or Javanese video; otherwise they are English unless plainly Indonesian."""
     if KANA.search(line):
         return "ja"
     if HAN.search(line):
         return "ja" if spoken == "ja" else "zh"
-    return {"id": "id", "jw": "jv"}.get(spoken, "en")
+    return {"id": "id", "jw": "jv"}.get(spoken) or ("id" if indonesian(line) else "en")
 
 
 def translate(speech, screen, spoken, target="id", folders=(MODEL, MANY), device="cpu"):

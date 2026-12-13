@@ -53,6 +53,26 @@ class Spoken(unittest.TestCase):
         many.return_value.assert_called_once_with({"I know that": "en"}, "id")
 
 
+class IndonesianOnScreen(unittest.TestCase):
+    def test_indonesian_captions_in_an_english_video_are_left_as_they_are(self):
+        captions = ["Silakan keluar dari aplikasi", "Klik untuk melanjutkan", "Simpan perubahan Anda",
+                    "Lanjutkan pembayaran", "Buka pengaturan akun"]
+        english = ["Save your changes", "Dan reads the data in Kenya"]
+        with mock.patch.object(translate, "Translator") as into_indonesian, \
+                mock.patch.object(translate, "ManyTranslator"):
+            into_indonesian.return_value.return_value = {line: "x " + line for line in english}
+            done = translate.translate([], captions + english, "en")
+        into_indonesian.return_value.assert_called_once_with(english)
+        self.assertEqual(sorted(done), sorted(english))
+
+    def test_they_are_still_translated_into_english(self):
+        with mock.patch.object(translate, "ManyTranslator") as many:
+            many.return_value.return_value = {"Simpan perubahan Anda": "Save your changes"}
+            done = translate.translate([], ["Simpan perubahan Anda"], "en", "en")
+        many.return_value.assert_called_once_with({"Simpan perubahan Anda": "id"}, "en")
+        self.assertEqual(done, {"Simpan perubahan Anda": "Save your changes"})
+
+
 class Empty(unittest.TestCase):
     def test_a_line_the_model_returns_nothing_for_keeps_its_own_words(self):
         with mock.patch.object(translate, "ManyTranslator") as many:
