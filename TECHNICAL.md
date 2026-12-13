@@ -52,7 +52,11 @@ The speech model recognises about 100 languages. It judges the language from the
 
 Crumbnote reads screen text in Chinese (simplified and traditional), Japanese and Latin letters. It does not read Javanese script.
 
-Translation works from English, Indonesian, Chinese, Japanese and Javanese. Notes, text and subtitle files keep the original with the translation, unless you untick **Keep original**. A subtitle then shows the original above its translation. Javanese is not offered as a target, because the model wrote nonsense in it. When translating into Indonesian, screen lines that are Indonesian already stay as they are.
+Translation works from English, Indonesian, Chinese and Japanese. Javanese speech is written down but not translated, because the standard translator got almost none of it right (from 0.1.5). Notes, text and subtitle files keep the original with the translation, unless you untick **Keep original**. A subtitle then shows the original above its translation.
+
+Choose **Javanese** yourself for a Javanese video. Auto-detect usually hears it as Indonesian and then translates the garbled words, and Crumbnote no longer takes it to be Javanese on its own, because the bigger model mistook some Indonesian for it. Unusual names that stay on screen are passed to the speech model, which helps it spell them.
+
+In the **Video language** list, green means few mistakes in testing, yellow means some and red means many. When translating into Indonesian, screen lines that are Indonesian already stay as they are.
 
 ### Test results
 
@@ -60,11 +64,11 @@ Translation works from English, Indonesian, Chinese, Japanese and Javanese. Note
 |---|---|---|---|
 | Chinese | 22% / 12% | 10 of 12 simplified, 4 of 4 traditional | You get the gist, with wrong words |
 | Japanese | 14% / 5% | 12 of 12 | You get the gist, with wrong words |
-| Javanese | 37% / 21% | 12 of 12 | Poor, often nonsense |
+| Javanese | 37% / 21% | 12 of 12 | Not translated |
 
-The Chinese, Japanese and Javanese speech figures date from before Crumbnote listened to all of the sound. This was a small test: nine clear, read-aloud recordings per language from [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC-BY 4.0) and made-up screen lines in ordinary fonts. Expect worse from videos with music, fast talk or decorative text. English and Indonesian were measured separately, below.
+The Chinese, Japanese and Javanese speech figures date from before Crumbnote listened to all of the sound, and before it asked for Chinese in Simplified letters, which lowers the Chinese ones. This was a small test: nine clear, read-aloud recordings per language from [FLEURS](https://huggingface.co/datasets/google/fleurs) (CC-BY 4.0) and made-up screen lines in ordinary fonts. Expect worse from videos with music, fast talk or decorative text. English and Indonesian were measured separately, below.
 
-The table measures Indonesian. I tried the other directions on one sentence each, so treat them as less proven, and Javanese into anything but Indonesian as unusable.
+The table measures Indonesian. I tried the other directions on fewer sentences, so treat them as less proven.
 
 English and Indonesian speech, on 30 FLEURS recordings each (words wrong / characters wrong):
 

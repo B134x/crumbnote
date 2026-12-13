@@ -74,7 +74,7 @@ The arrow in the bottom right corner opens the language, **Translate to** and **
 
 ## Good to know
 
-- Check translations before you rely on them. Javanese comes out poorly.
+- Check translations before you rely on them. Javanese speech is written down but not translated.
 - It writes down what it hears and sees. It does not summarise.
 - It can miss handwriting, tiny text and captions that change fast.
 - Singing comes out less reliably than talking.

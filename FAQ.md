@@ -24,11 +24,12 @@ Video: `.mp4`, `.mov`, `.m4v`, `.webm`, `.mkv`. Audio: `.mp3`, `.m4a`, `.ogg`, `
 Yes. Save it to a folder first (WhatsApp Desktop can do that), then select **Choose file…**.
 
 **Which languages can it hear?**
-English, Indonesian, Chinese, Japanese and Javanese are the ones on the list. English comes out best. Javanese comes
-out poorly.
+English, Indonesian, Chinese, Japanese and Javanese are the ones on the list. The coloured box beside each shows how it
+did in testing: green for few mistakes, yellow for some, red for many.
 
 **What can it translate into?**
-English, Indonesian, Chinese and Japanese. Check a translation before you rely on it.
+English, Indonesian, Chinese and Japanese. Check a translation before you rely on it. It does not translate Javanese
+speech (from 0.1.5).
 
 ## What does not work, or works badly
 
@@ -42,6 +43,9 @@ Often not all of them. It misses words and swaps similar sounding ones. If the v
 **Is the bigger speech model always better?**
 It makes fewer mistakes on clear talk and takes about 3 times longer. On a short sung clip it can do worse, so try
 both when it matters.
+
+**My Javanese video came out as Indonesian.**
+Choose **Javanese** under **Video language**. Auto-detect does not find it.
 
 **What about a video that mixes languages?**
 It picks one language for the whole file.
