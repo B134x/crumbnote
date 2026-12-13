@@ -11,10 +11,12 @@
 | Make | You get |
 |---|---|
 | Notes (.md) | What is said and what is on screen, with times and a picture of each screen |
-| Plain text (.txt) | The same words with no times and no pictures |
-| Subtitles (.srt) | The spoken lines with their times, named so that players such as VLC find them |
+| Plain text (.txt) | The same words with no times and no pictures, under **What's said** and **What's on screen** |
+| Subtitles (.srt) | The spoken lines with their times, named so that players such as VLC find them. None stays longer than 7 seconds |
 
 Subtitles need the sound alone, so Crumbnote skips reading the screen and finishes sooner.
+
+Notes and text files mark a line **(unsure)** when the speech model doubted it. Play that part and check.
 
 ## What goes online
 
@@ -37,7 +39,8 @@ Video language and Translate to sit behind the arrow in the corner. The rest is 
 | Bigger speech model | Fewer mistakes, about 3 times slower at listening, 1.5 GB |
 | Keep screenshots | Untick it for notes with words alone |
 | Cancel | Stops the work and leaves no half-written notes |
-| About | The ⓘ in the bottom left corner: version, links and disclaimer |
+| A grayed choice | The ⓘ beside it says why it cannot be used |
+| About | The ⓘ in the bottom left corner: version, links, questions and answers, and disclaimer |
 | Save to | Beside the file, or a folder you choose |
 | History | What you made before. Right-click a line to open the file or folder |
 
@@ -49,7 +52,7 @@ The speech model recognises about 100 languages. It judges the language from the
 
 Crumbnote reads screen text in Chinese (simplified and traditional), Japanese and Latin letters. It does not read Javanese script.
 
-Translation works from English, Indonesian, Chinese, Japanese and Javanese. Notes, text and subtitle files keep the original with the translation, unless you untick **Keep original**. A subtitle then shows the original above its translation. Javanese is not offered as a target, because the model wrote nonsense in it.
+Translation works from English, Indonesian, Chinese, Japanese and Javanese. Notes, text and subtitle files keep the original with the translation, unless you untick **Keep original**. A subtitle then shows the original above its translation. Javanese is not offered as a target, because the model wrote nonsense in it. When translating into Indonesian, screen lines that are Indonesian already stay as they are.
 
 ### Test results
 
