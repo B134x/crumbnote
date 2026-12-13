@@ -144,6 +144,25 @@ def unavailable(translate_to, videos):
     return blocked
 
 
+def why(beside, below):
+    """A small mark that shows why the control next to it is grayed. Returns set(reason or None): the mark is
+    there only while there is a reason. beside takes the mark and below the words, both placed with pack."""
+    ttk.Frame(below, height=1).pack()  # without it Tk keeps the room of the words after they are gone
+    words = ttk.Label(below, style="Quiet.TLabel")
+    mark = ttk.Button(beside, text="ⓘ", width=0, style="Info.TButton",
+                      command=lambda: words.pack_forget() if words.winfo_manager() else words.pack(anchor="w"))
+
+    def set_reason(reason):
+        if reason:
+            words["text"] = reason
+            mark.pack(side="left", anchor="n")
+        else:
+            mark.pack_forget()
+            words.pack_forget()
+
+    return set_reason
+
+
 def about_links(folder, page=home.PAGE):
     """The links in About, as (label, file or address). A link with nothing behind it is left out."""
     def first(*names):
@@ -389,7 +408,7 @@ class App:
         under_translate.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
         translating = ttk.Frame(under_translate)
         translating.pack(anchor="w")
-        self.reasons = {"originals": ttk.Label(under_translate, style="Quiet.TLabel")}  # why a control is grayed
+        self.reasons = {"originals": why(translating, under_translate)}  # why a control is grayed
         ttk.Label(translating, text=self.t("Translate to")).pack(side="left", padx=(0, 8))
         targets = ["", *translate.TARGETS]
         self.targets = dropdown(translating, [self.target_label(code) for code in targets],
@@ -451,13 +470,15 @@ class App:
                             command=lambda key=key: self.change_save_as(key)).pack(side="left", padx=(0, 12))
 
         _, holding = named(2, self.t("Include"))
+        line = ttk.Frame(holding)
+        line.pack(anchor="w")
         ticks = {}
         for key, label in INCLUDES.items():
-            ticks[key] = ttk.Checkbutton(holding, text=self.t(label), variable=self.includes[key],
+            ticks[key] = ttk.Checkbutton(line, text=self.t(label), variable=self.includes[key],
                                          command=lambda key=key: self.change_include(key))
             ticks[key].pack(side="left", padx=(0, 12))
         self.screen_tick = ticks["screen"]
-        self.reasons["screen"] = ttk.Label(holding, style="Quiet.TLabel")
+        self.reasons["screen"] = why(line, holding)
 
         naming, where = named(3, self.t("Save to"))  # the box shows the folder, the button changes it
         where.columnconfigure(0, weight=1)
@@ -513,7 +534,7 @@ class App:
             row=5, column=0, sticky="w", pady=2)
         self.link_settings = (keeping,)
         if localai:
-            localai.rows(self, advanced, 6, dropdown)
+            localai.rows(self, advanced, 6, dropdown, why)
 
         if not links:  # nothing to keep a history of, and no downloads to file
             for piece in self.link_settings:
@@ -678,11 +699,7 @@ class App:
         blocked = unavailable(self.translate_to.get(), self.videos)
         for key, tick in (("originals", self.original_tick), ("screen", self.screen_tick)):
             tick.state(["disabled" if key in blocked else "!disabled"])
-            if key in blocked:
-                self.reasons[key]["text"] = self.t(blocked[key])
-                self.reasons[key].pack(side="left" if key == "screen" else "top", anchor="e")
-            else:
-                self.reasons[key].pack_forget()
+            self.reasons[key](self.t(blocked[key]) if key in blocked else None)
         if localai:
             localai.gray(self)
 
