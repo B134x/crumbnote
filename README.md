@@ -60,7 +60,7 @@ I use the app on Windows. The automated tests also run on Mac and Linux, but nob
 
 ## Use it
 
-1. Select **Choose video…** and pick a video.
+1. Select **Choose file…** and pick a video, or audio such as a voice note.
 2. Select **Make notes**. The small arrow beside it switches to plain text or subtitles.
 3. Select **Open file**. The video stays chosen, so you can change a setting and make another file.
 

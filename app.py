@@ -255,7 +255,7 @@ class App:
         self.stop, self.closing = threading.Event(), False
         self.app_language = tk.StringVar(root, self.settings["app_language"])
         self.better = tk.BooleanVar(root, self.settings["better_speech"] and notes.have_better())
-        self.message = lambda: self.t("Paste a link or choose a video.") if links else self.t("Choose a video.")
+        self.message = lambda: self.t("Paste a link or choose a file.") if links else self.t("Choose a file.")
         self.frame = self.began = self.share = self.about_window = None
         self.bad = False
         self.draw()
@@ -286,7 +286,7 @@ class App:
         entry.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 0))
         entry.bind("<Return>", lambda event: self.start())
         entry.focus_set()
-        self.choose = ttk.Button(frame, text=self.t("Choose video…"), command=self.pick)
+        self.choose = ttk.Button(frame, text=self.t("Choose file…"), command=self.pick)
         self.choose.grid(row=2, column=0, sticky="ew", padx=(0, 4), pady=(8, 0))
         making = ttk.Frame(frame)  # the button, and beside it the list of what it can make
         making.grid(row=2, column=1, sticky="nsew", padx=(4, 0), pady=(8, 0))
@@ -569,7 +569,7 @@ class App:
     def show_folder(self):
         self.where.state(["!readonly"])
         self.where.delete(0, "end")
-        self.where.insert(0, self.settings["notes_folder"] or self.t("Beside the video"))
+        self.where.insert(0, self.settings["notes_folder"] or self.t("Beside the file"))
         self.where.state(["readonly"])
         self.where.after_idle(self.where.xview_moveto, 1)  # a long path shows its end
 
@@ -634,7 +634,7 @@ class App:
         self.cancel_button["state"] = "disabled" if self.busy and self.stop.is_set() else "normal"
         if self.videos:
             self.named["text"] = (self.videos[0].name if len(self.videos) == 1 else
-                                  self.t("{} videos chosen", len(self.videos)))
+                                  self.t("{} files chosen", len(self.videos)))
             self.picked.pack(fill="x", pady=(8, 0))
         else:
             self.picked.pack_forget()
@@ -714,7 +714,7 @@ class App:
         logo.grid(row=0, column=0, rowspan=3, padx=(0, 16))
         ttk.Label(body, text="Crumbnote", font=("TkDefaultFont", 14)).grid(row=0, column=1, sticky="w")
         ttk.Label(body, text=self.t("Version {}", home.VERSION), style="Quiet.TLabel").grid(row=1, column=1, sticky="w")
-        ttk.Label(body, text=self.t("Turns a video into notes."), wraplength=round(260 * self.scale)).grid(
+        ttk.Label(body, text=self.t("Turns video and audio into notes."), wraplength=round(260 * self.scale)).grid(
             row=2, column=1, sticky="w", pady=(8, 0))
         row = ttk.Frame(body)
         row.grid(row=3, column=0, columnspan=2, pady=(16, 0))
@@ -856,12 +856,12 @@ class App:
         self.videos = []
         self.link.set("")
         self.after_done.grid_remove()
-        self.tell(lambda: self.t("Paste a link or choose a video.") if links else self.t("Choose a video."))
+        self.tell(lambda: self.t("Paste a link or choose a file.") if links else self.t("Choose a file."))
         self.refresh()
 
     def pick(self):
-        kinds = " ".join("*" + kind for kind in notes.VIDEO_TYPES)
-        chosen = filedialog.askopenfilenames(title=self.t("Choose video"), filetypes=[(self.t("Videos"), kinds)])
+        kinds = " ".join("*" + kind for kind in notes.VIDEO_TYPES + notes.AUDIO_TYPES)
+        chosen = filedialog.askopenfilenames(title=self.t("Choose file"), filetypes=[(self.t("Video and audio"), kinds)])
         if not chosen:
             return
         self.link.set("")

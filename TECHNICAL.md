@@ -38,7 +38,7 @@ Video language and Translate to sit behind the arrow in the corner. The rest is 
 | Keep screenshots | Untick it for notes with words alone |
 | Cancel | Stops the work and leaves no half-written notes |
 | About | The ⓘ in the bottom left corner: version, links and disclaimer |
-| Save to | Beside the video, or a folder you choose |
+| Save to | Beside the file, or a folder you choose |
 | History | What you made before. Right-click a line to open the file or folder |
 
 An AI wrote the Indonesian, Chinese, Japanese and Javanese wording, and no native speaker has checked it. The notes keep English headings.

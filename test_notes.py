@@ -98,6 +98,30 @@ class Videos(unittest.TestCase):
             self.assertFalse(self.opens(Path(folder, "trick.mp4")))
 
 
+    def test_sound_files_open_too(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("a.mp3", "a.m4a", "a.ogg", "a.opus", "a.wav", "a.aac", "a.flac"):
+                made = notes.run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", str(Path(folder, name)))
+                self.assertEqual(made.returncode, 0, name)
+                self.assertTrue(self.opens(Path(folder, name)), name)
+
+
+class Recordings(unittest.TestCase):
+    def test_a_voice_note_is_listened_to_and_has_no_screen_to_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sound = Path(folder, "note.opus")
+            sound.write_bytes(b"v")
+            with mock.patch.object(notes, "listen", return_value=([(0, "hello", 1)], "en")), \
+                    mock.patch.object(notes, "watch") as watch, mock.patch.object(Path, "is_file", return_value=True):
+                page = notes.make_notes(sound, include=("said", "screen")).read_text(encoding="utf-8")
+                words = notes.make_notes(sound, include=("screen",), output="txt").read_text(encoding="utf-8")
+            watch.assert_not_called()
+            self.assertIn("Words taken from a recording.", page)
+            self.assertIn("hello", page)
+            self.assertNotIn("What's on screen", page)
+            self.assertEqual(words, "hello\n")
+
+
 class Stopping(unittest.TestCase):
     def test_cancel_stops_a_running_program_and_whatever_it_started(self):
         with tempfile.TemporaryDirectory() as folder:
