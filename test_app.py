@@ -4,6 +4,7 @@ import hashlib
 import itertools
 import string
 import tempfile
+import tkinter as tk
 import unittest
 import zipfile
 from pathlib import Path
@@ -34,13 +35,123 @@ def shown_texts():
                         yield part.value
 
 
+class Ratings(unittest.TestCase):
+    def test_each_language_has_a_colour_box_at_the_right_edge_and_a_mark_says_what_the_colours_mean(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                window = app.App(root, Path(folder))
+                colours = {str(window.squares[rating]): window.squares[rating].get(0, 0) for rating in window.squares}
+                window.open_languages()
+                window.listing.update()  # places are known only once it is on screen
+                for line in window.listed.values():  # the box keeps the same margin as the words
+                    word, box = line.winfo_children()
+                    edge = int(str(word.cget("borderwidth")))
+                    left = word.winfo_x() + edge + int(str(word.cget("padx")))
+                    right = line.winfo_width() - box.winfo_x() - box.winfo_width() + int(str(box.cget("borderwidth")))
+                    self.assertEqual(right, left)
+                shown = []
+                for line in window.listed.values():
+                    word, box = line.winfo_children()
+                    shown.append((word.cget("text"), colours[str(box.cget("image"))], box.pack_info()["side"]))
+                window.pick_language("Javanese")
+                chosen = window.others["text"], window.listing
+                window.show("options")
+                window.show("colours")
+                meanings = window.notes["colours"].winfo_manager()
+            finally:
+                root.destroy()
+        green, yellow, red = (46, 125, 50), (224, 161, 0), (198, 40, 40)
+        self.assertEqual(shown, [(name, colour, "right") for name, colour in (
+            ("English", green), ("Indonesian", green), ("Chinese", yellow), ("Japanese", yellow), ("Javanese", red))])
+        self.assertEqual((chosen, meanings), (("Javanese  ", None), "grid"))
+
+
+class Untranslated(unittest.TestCase):
+    def test_a_javanese_job_says_why_it_was_not_translated(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                window = app.App(root, Path(folder))
+                window.language.set("Javanese")
+                window.translate_to.set("en")
+                window.videos = [Path(folder, "a.mp4")]
+                with mock.patch.object(app.threading, "Thread") as thread, mock.patch.object(app, "localai", None):
+                    window.start()
+                asked, tips = thread.call_args.kwargs["args"][-1], window.why_untranslated
+            finally:
+                root.destroy()
+        self.assertEqual((asked[0], tips), (None, "Javanese cannot be translated yet"))
+
+
+class ListPlace(unittest.TestCase):
+    def test_the_list_opens_above_its_button_when_there_is_no_room_below(self):
+        self.assertEqual(app.list_top(100, 40, 200, 900), 140)
+        self.assertEqual(app.list_top(800, 40, 200, 900), 600)
+
+
+class RightClick(unittest.TestCase):
+    def test_a_text_box_offers_copy_and_paste(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                app.App(root, Path(folder))
+                bound = root.bind_class("TEntry", "<Button-3>")
+                entry = app.ttk.Entry(root)
+                menu = app.edit_menu(entry, str)
+                offered = [(menu.entrycget(n, "label"), str(menu.entrycget(n, "state")))
+                           for n in range(menu.index("end") + 1)]
+                with mock.patch.object(entry, "event_generate") as sent:
+                    menu.invoke(1)
+                entry.state(["readonly"])
+                locked = app.edit_menu(entry, str)
+                allowed = [str(locked.entrycget(n, "state")) for n in range(2)]
+            finally:
+                root.destroy()
+        self.assertTrue(bound)
+        self.assertEqual(offered, [("Copy", "normal"), ("Paste", "normal")])
+        sent.assert_called_once_with("<<Paste>>")
+        self.assertEqual(allowed, ["normal", "disabled"])
+
+    def test_a_link_in_the_history_can_go_back_into_the_link_box(self):
+        def offered(window, link):
+            window.past = [{"link": link, "notes": "a.md"}]
+            window.list.delete(0, "end")
+            window.list.insert("end", link)
+            with mock.patch.object(app.tk.Menu, "tk_popup", autospec=True) as popup:
+                window.history_menu(mock.Mock(y=0, x_root=0, y_root=0))
+            menu = popup.call_args.args[0]
+            return menu, [menu.entrycget(n, "label") for n in range(menu.index("end") + 1)]
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                window = app.App(root, Path(folder))
+                menu, labels = offered(window, "https://example.org/a")
+                if app.links:  # the public copy has no link box to put it in
+                    menu.invoke("Use link")
+                box = window.link.get()
+                _, for_a_file = offered(window, "C:/videos/a.mp4")
+            finally:
+                root.destroy()
+        usual = ["Open file", "Open folder", "Copy address"]
+        self.assertEqual((labels, box), (usual + ["Use link"], "https://example.org/a") if app.links else (usual, ""))
+        self.assertEqual(for_a_file, usual)
+
+
 class Words(unittest.TestCase):
     def test_every_text_has_all_app_languages(self):
         found = set(shown_texts()) | set(notes.LANGUAGES) | {text for pair in app.OUTPUTS.values() for text in pair}
         found |= set(app.INCLUDES.values())
-        found |= {"How it works", "Licences", "GitHub", "Check for updates", "FAQ"}
+        found |= {"How it works", "Licences", "GitHub", "Check for updates", "FAQ", "Copy", "Paste", "Use link"}
         found |= {app.card_notice(*state) for state in itertools.product((True, False), repeat=3)}
         found |= set(app.unavailable(None, [Path("a.mp3")]).values())
+        found |= {app.javanese_blocked("jw", None, True), app.javanese_blocked("jw", "gemma-4", False)}
+        found |= {notes.MAYBE_JAVANESE, notes.NO_JAVANESE, notes.TRY_BIGGER} | set(app.MEANINGS.values())
         self.assertGreater(len(found), 30)
         self.assertEqual(found - set(ui_text.TEXT), set())
 
@@ -152,6 +263,12 @@ class Grayed(unittest.TestCase):
         self.assertEqual(app.unavailable("id", [Path("a.ogg"), Path("b.MP3")]), {"screen": "Audio has no screen"})
         self.assertEqual(app.unavailable("id", [Path("a.ogg"), Path("b.mp4")]), {})
         self.assertEqual(app.unavailable("id", []), {})
+        self.assertEqual(app.unavailable("en", [], app.javanese_blocked("jw", None, True)),
+                         {"translate": "Javanese cannot be translated yet"})
+        self.assertEqual(app.unavailable("en", [], app.javanese_blocked("jw", "gemma-4-e4b", False)),
+                         {"translate": "Tick Bigger speech model to translate Javanese"})
+        self.assertIsNone(app.javanese_blocked("jw", "gemma-4-e4b", True))
+        self.assertIsNone(app.javanese_blocked("id", None, False))
 
 
 class DataFolder(unittest.TestCase):

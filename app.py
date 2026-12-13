@@ -30,8 +30,6 @@ except ImportError:  # only the owner's copy has the local model setting
 EDGE, INK, SOFT = "#cccccc", "#111111", "#f2f2f2"
 QUIET, BAD = "#555555", "#b00020"
 FAINT = "#9a9a9a"  # the words in a grayed field
-MARK = "#b7860b"  # a yellow dark enough to see on white
-MARK_WORDS = "#8a6508"  # the same, darker: words need more contrast than a square does
 ASSETS = Path(__file__).resolve().parent / "assets"
 # What can be made: its line in the list by the button, what the button then says, and its tick under Save as.
 OUTPUTS = {"md": ("Notes (.md)", "Make notes", "Notes"), "txt": ("Text (.txt)", "Make text", "Text"),
@@ -40,7 +38,11 @@ OUTPUTS = {"md": ("Notes (.md)", "Make notes", "Notes"), "txt": ("Text (.txt)", 
 MODEL_BYTES, BETTER_BYTES = 1_070_000_000, 1_530_000_000
 # What a file can hold, ticked under Include.
 INCLUDES = {"said": "Speech", "screen": "Screen"}
-UNRELIABLE = ("jw",)  # speech languages that did badly in testing
+# How each speech language did in testing (docs/languages-review.md), shown in the list beside its name.
+RATINGS = {"en": "Confident", "id": "Confident", "zh": "Fair", "ja": "Fair", "jw": "Unreliable"}
+COLOURS = {"Confident": "#2e7d32", "Fair": "#e0a100", "Unreliable": "#c62828"}
+MEANINGS = {"Confident": "Confident: few mistakes in testing", "Fair": "Fair: some mistakes, so check it",
+            "Unreliable": "Unreliable: many mistakes. Choose Javanese yourself"}  # automatic does not find it
 
 
 def open_path(path):
@@ -134,13 +136,24 @@ def arrived(folder, expected, before=0):
     return min(0.99, max(0, size - before) / expected)
 
 
-def unavailable(translate_to, videos):
+def javanese_blocked(spoken, model, better):
+    """Why a video in Javanese cannot be translated with what is chosen, or None."""
+    if spoken != "jw":
+        return None
+    if not (model or "").lower().startswith("gemma-4"):
+        return "Javanese cannot be translated yet"
+    return None if better else "Tick Bigger speech model to translate Javanese"
+
+
+def unavailable(translate_to, videos, javanese=None):
     """{control: reason} for what cannot do anything with the present choices; those are grayed."""
     blocked = {}
     if not translate_to:
         blocked["originals"] = "Choose Translate to first"
     if videos and all(video.suffix.lower() in notes.AUDIO_TYPES for video in videos):
         blocked["screen"] = "Audio has no screen"
+    if javanese:
+        blocked["translate"] = javanese
     return blocked
 
 
@@ -220,8 +233,7 @@ def plain_white(root):
                     foreground=QUIET, bordercolor="white", lightcolor="white", darkcolor="white")
     style.map("Info.TButton", **{part: [("active", "white")] for part in
                                  ("background", "lightcolor", "darkcolor", "bordercolor")})
-    for name, fill, edge, words in (("TCombobox", "white", EDGE, INK), ("Chosen.TCombobox", SOFT, INK, INK),
-                                    ("Marked.Chosen.TCombobox", SOFT, INK, MARK_WORDS)):
+    for name, fill, edge, words in (("TCombobox", "white", EDGE, INK),):
         style.configure(name, padding=(10, 6), foreground=words, fieldbackground=fill, background=fill,
                         bordercolor=edge, lightcolor=fill, darkcolor=fill, arrowcolor=INK,
                         arrowsize=round(root.winfo_fpixels("1i") / 8))  # grows with the screen's scaling
@@ -252,7 +264,13 @@ def plain_white(root):
     style.configure("Quiet.TLabel", foreground=QUIET)
 
 
-def dropdown(parent, labels, chosen, marked=()):
+def list_top(button_top, button_height, height, screen):
+    """Where a list of this height starts: under its button, or above it when the screen ends first."""
+    under = button_top + button_height
+    return under if under + height <= screen else button_top - height
+
+
+def dropdown(parent, labels, chosen):
     """A list to pick one from, which a second click closes. chosen(number) is told what was picked."""
     box = ttk.Combobox(parent, values=labels, state="readonly", width=18)
 
@@ -262,12 +280,17 @@ def dropdown(parent, labels, chosen, marked=()):
 
     box.bind("<<ComboboxSelected>>", picked)
     box.bind("<MouseWheel>", lambda event: "break")  # scrolling over it must not change the choice
-    if marked:  # the list has to be filled before single lines of it can be coloured
-        rows = f"{parent.tk.call('ttk::combobox::PopdownWindow', box)}.f.l"
-        parent.tk.call("ttk::combobox::ConfigureListbox", box)
-        for number in marked:
-            parent.tk.call(rows, "itemconfigure", number, "-foreground", MARK_WORDS, "-selectforeground", MARK_WORDS)
     return box
+
+
+def edit_menu(entry, t):
+    """What a right-click on a text box offers. A box that cannot be typed in can only be copied from."""
+    menu = tk.Menu(entry, tearoff=False)
+    locked = entry.instate(["readonly"]) or entry.instate(["disabled"])
+    for label, event, changes in (("Copy", "<<Copy>>", False), ("Paste", "<<Paste>>", True)):
+        menu.add_command(label=t(label), command=lambda event=event: entry.event_generate(event),
+                         state="disabled" if changes and locked else "normal")
+    return menu
 
 
 class App:
@@ -280,9 +303,18 @@ class App:
         root.resizable(False, False)
         self.scale = root.winfo_fpixels("1i") / 96  # display scaling, such as 1.5 for 150%
         plain_white(root)
-        size = round(8 * self.scale)
-        self.mark = tk.PhotoImage(master=root, width=size, height=size)  # the "less reliable" square
-        self.mark.put(MARK, to=(0, 0, size, size))
+
+        def offer(event):
+            if not event.widget.instate(["readonly"]):
+                event.widget.focus_set()  # so Paste goes where the click was
+            edit_menu(event.widget, self.t).tk_popup(event.x_root, event.y_root)
+
+        for button in ("<Button-3>", *(["<Button-2>"] if root.tk.call("tk", "windowingsystem") == "aqua" else [])):
+            root.bind_class("TEntry", button, offer)
+        size = round(10 * self.scale)
+        self.squares = {rating: tk.PhotoImage(master=root, width=size, height=size) for rating in COLOURS}
+        for rating, square in self.squares.items():
+            square.put(COLOURS[rating], to=(0, 0, size, size))
         self.link = tk.StringVar(root)
         self.language = tk.StringVar(root, self.settings["video_language"])
         self.translate_to = tk.StringVar(root, self.settings["translate_to"] or "")
@@ -297,7 +329,7 @@ class App:
         self.app_language = tk.StringVar(root, self.settings["app_language"])
         self.better = tk.BooleanVar(root, self.settings["better_speech"] and notes.have_better())
         self.message = lambda: self.t("Paste a link or choose a file.") if links else self.t("Choose a file.")
-        self.frame = self.began = self.share = self.about_window = None
+        self.frame = self.began = self.share = self.about_window = self.listing = self.why_untranslated = None
         self.bad = False
         self.draw()
         self.link.trace_add("write", lambda *changes: self.link_typed())
@@ -321,6 +353,7 @@ class App:
         """Builds the whole window, again whenever the app language changes."""
         if self.about_window and self.about_window.winfo_exists():
             self.about_window.destroy()
+        self.close_languages()
         if self.frame:
             self.frame.destroy()
         self.frame = frame = ttk.Frame(self.root, padding=20)
@@ -369,7 +402,7 @@ class App:
         self.activity.columnconfigure(0, weight=1)
         self.bar = ttk.Progressbar(self.activity, mode="indeterminate")
         self.bar.grid(row=0, column=0, sticky="ew")
-        self.clock = ttk.Label(self.activity, style="Quiet.TLabel", width=12, anchor="e")
+        self.clock = ttk.Label(self.activity, style="Quiet.TLabel", width=12, anchor="center")
         self.clock.grid(row=0, column=1, padx=(10, 0))
         self.cancel_button = ttk.Button(self.activity, text=self.t("Cancel"), command=self.cancel)
         self.cancel_button.grid(row=0, column=2, padx=(10, 0))
@@ -397,14 +430,17 @@ class App:
         automatic, *others = notes.LANGUAGES
         self.automatic = ttk.Button(row, text=self.t(automatic), command=lambda: self.language.set(automatic))
         self.automatic.pack(side="left", fill="y")
-        self.others = dropdown(row, [self.label(name) for name in others],
-                               lambda number: self.language.set(others[number]),
-                               [number for number, name in enumerate(others) if notes.LANGUAGES[name] in UNRELIABLE])
+        self.others = ttk.Menubutton(row, width=16, compound="right")  # opens the list with the colour boxes
+        for event in ("<Button-1>", "<space>", "<Return>"):
+            self.others.bind(event, lambda event: self.open_languages())
         self.others.pack(side="left", fill="y", padx=(8, 0))
-        key = ttk.Frame(options)
-        key.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
-        ttk.Label(key, image=self.mark).pack(side="left", padx=(0, 6))
-        ttk.Label(key, text=self.t("less reliable"), style="Quiet.TLabel").pack(side="left")
+        ttk.Button(row, text="ⓘ", width=0, style="Info.TButton", command=lambda: self.show("colours")).pack(
+            side="left", anchor="n")
+        meanings = ttk.Frame(options)
+        meanings.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        for rating, meaning in MEANINGS.items():
+            ttk.Label(meanings, image=self.squares[rating], compound="left", style="Quiet.TLabel",
+                      text="  " + self.t(meaning)).pack(anchor="w")
         under_translate = ttk.Frame(options)
         under_translate.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
         translating = ttk.Frame(under_translate)
@@ -490,7 +526,7 @@ class App:
         ttk.Button(where, text="✕", width=0, command=self.reset_folder).grid(row=0, column=2, padx=(4, 0))
         self.show_folder()
 
-        self.notes = {}
+        self.notes = {"colours": meanings}
         _, keeping_models = named(4, self.t("Models"))  # download them, or open the folder they are in
         self.get_models = ttk.Button(keeping_models, command=self.models_button)
         self.get_models.pack(side="left")
@@ -554,14 +590,80 @@ class App:
         return {"options": self.options, "history": self.panel, "preferences": self.preferences,
                 "advanced": self.advanced, **self.notes}
 
+    def open_languages(self):
+        """The languages under their button, each with the colour of how it did in testing at the right edge."""
+        self.close_languages()
+        self.listing = window = tk.Toplevel(self.root, background=EDGE)  # shows as a thin border
+        window.overrideredirect(True)
+        box = tk.Frame(window, background="white")
+        box.pack(padx=1, pady=1)
+        tk.Frame(box, width=self.others.winfo_width() - 2, height=0).pack()  # at least as wide as the button
+        self.listed, margin = {}, round(10 * self.scale)  # the same left of the words and right of the boxes
+        for name in list(notes.LANGUAGES)[1:]:
+            self.listed[name] = line = tk.Frame(box, background="white")
+            line.pack(fill="x")
+            word = tk.Label(line, text=self.t(name), background="white", foreground=INK, borderwidth=0,
+                            padx=margin, pady=round(6 * self.scale))
+            word.pack(side="left")
+            square = tk.Label(line, image=self.squares[RATINGS[notes.LANGUAGES[name]]], background="white",
+                              borderwidth=0)
+            square.pack(side="right", fill="y", padx=(0, margin))  # a label's own padx does nothing to a picture
+            for piece in (line, word, square):
+                piece.bind("<Enter>", lambda event, name=name: self.point_at(name))
+                piece.bind("<ButtonRelease-1>", lambda event, name=name: self.pick_language(name))
+        self.point_at(self.language.get() if self.language.get() in self.listed else next(iter(self.listed)))
+
+        def outside(event):  # the window holds all clicks while it is open
+            if not (0 <= event.x_root - window.winfo_rootx() < window.winfo_width()
+                    and 0 <= event.y_root - window.winfo_rooty() < window.winfo_height()):
+                self.close_languages()
+                return "break"
+
+        def step(by):
+            names = list(self.listed)
+            self.point_at(names[(names.index(self.pointed) + by) % len(names)])
+
+        window.bind("<Button-1>", outside)
+        window.bind("<Up>", lambda event: step(-1))
+        window.bind("<Down>", lambda event: step(1))
+        for key in ("<Return>", "<space>"):
+            window.bind(key, lambda event: self.pick_language(self.pointed, keys=True))
+        window.bind("<Escape>", lambda event: self.close_languages(keys=True))
+        window.bind("<FocusOut>", lambda event: self.close_languages())
+        window.update_idletasks()  # its height is known only once laid out
+        top = list_top(self.others.winfo_rooty(), self.others.winfo_height(), window.winfo_reqheight(),
+                       window.winfo_screenheight())
+        window.geometry(f"+{self.others.winfo_rootx()}+{top}")
+        window.update_idletasks()
+        window.focus_force()
+        with contextlib.suppress(tk.TclError):  # not yet on screen
+            window.grab_set()
+        return "break"
+
+    def point_at(self, name):
+        self.pointed = name
+        for other, line in self.listed.items():
+            for piece in (line, *line.winfo_children()):
+                piece["background"] = SOFT if other == name else "white"
+
+    def pick_language(self, name, keys=False):
+        self.close_languages(keys)
+        self.language.set(name)
+
+    def close_languages(self, keys=False):
+        """keys: it was worked from the keyboard, so the button takes the focus back and shows it."""
+        window, self.listing = self.listing, None
+        if window and window.winfo_exists():
+            window.destroy()
+            (self.others if keys else self.root).focus_set()
+
     def show_language(self):
         name = self.language.get()
         automatic = name == next(iter(notes.LANGUAGES))
         self.automatic["style"] = "Chosen.TButton" if automatic else "TButton"
-        self.others.set(self.t("Other language") if automatic else self.label(name))
-        marked = notes.LANGUAGES[name] in UNRELIABLE
-        self.others["style"] = ("TCombobox" if automatic else
-                                "Marked.Chosen.TCombobox" if marked else "Chosen.TCombobox")
+        self.others["text"] = self.t("Other language") if automatic else self.t(name) + "  "
+        self.others["image"] = "" if automatic else self.squares[RATINGS[notes.LANGUAGES[name]]]
+        self.others["style"] = "TMenubutton" if automatic else "Chosen.TMenubutton"
 
     def show_summary(self):
         """With the options shut, says which choices are not the usual ones, since they are remembered."""
@@ -656,10 +758,6 @@ class App:
             write_settings(self.folder, self.settings)
             self.show_folder()
 
-    def label(self, language):
-        """A video language as the list shows it, with a square after one that did badly in testing."""
-        return self.t(language) + (" ■" if notes.LANGUAGES[language] in UNRELIABLE else "")
-
     def tell(self, message, bad=False):
         """message is a function, so the same news can be worded again in another language."""
         self.message, self.bad = message, bad
@@ -695,12 +793,19 @@ class App:
         self.clock["text"] = f"{done}{minutes}:{seconds:02}"
         self.root.after(500, self.tick, began)
 
+    def javanese_blocked(self):
+        model = localai.read(self.folder)["model"] if localai else None
+        return javanese_blocked(notes.LANGUAGES[self.language.get()], model, self.better.get())
+
     def gray(self):
         """Grays what cannot do anything just now, with the reason beside it."""
-        blocked = unavailable(self.translate_to.get(), self.videos)
+        blocked = unavailable(self.translate_to.get(), self.videos, self.javanese_blocked())
+        self.targets.state(["disabled" if "translate" in blocked else "!disabled"])
         for key, tick in (("originals", self.original_tick), ("screen", self.screen_tick)):
-            tick.state(["disabled" if key in blocked else "!disabled"])
-            self.reasons[key](self.t(blocked[key]) if key in blocked else None)
+            reason = blocked.get("translate") if key == "originals" else None
+            reason = reason or blocked.get(key)
+            tick.state(["disabled" if reason else "!disabled"])
+            self.reasons[key](self.t(reason) if reason else None)
         if localai:
             localai.gray(self)
 
@@ -767,6 +872,7 @@ class App:
             return
         self.settings["better_speech"] = wanted
         write_settings(self.folder, self.settings)
+        self.gray()
 
     def models_missing(self):
         """Only the built program can be without models: from source, setup fetches them."""
@@ -926,6 +1032,8 @@ class App:
         menu.add_command(label=self.t("Open file"), command=self.open_past)
         menu.add_command(label=self.t("Open folder"), command=folder)
         menu.add_command(label=self.t("Copy address"), command=copy)
+        if links and "://" in entry["link"]:  # only a copy with a link box, and only for a line that was a link
+            menu.add_command(label=self.t("Use link"), command=lambda: self.link.set(entry["link"]))
         menu.tk_popup(event.x_root, event.y_root)
 
     def clear(self):
@@ -980,7 +1088,9 @@ class App:
         self.refresh()
         self.after_done.grid_remove()
         # While the bigger model is still downloading, its files are not all there and the small one is used.
-        choices = (self.translate_to.get() or None, notes.LANGUAGES[self.language.get()],
+        self.why_untranslated = self.translate_to.get() and self.javanese_blocked()  # said when the job ends
+        target = None if self.why_untranslated else self.translate_to.get() or None
+        choices = (target, notes.LANGUAGES[self.language.get()],
                    self.better.get() and not self.downloading)
         extras = {"pictures": self.pictures.get(), "output": self.output.get(), "include": self.included(),
                   "gpu": self.gpu.get(), "originals": self.originals.get()}
@@ -990,7 +1100,10 @@ class App:
                                                  self.stop, choices), daemon=True).start()
 
     def work(self, link, videos, folder, keep_video, extras, stop, choices):
-        done, problems, cancelled, remarks = [], [], False, {}
+        done, problems, cancelled, remarks, tips = [], [], False, {}, {}
+        if self.why_untranslated:  # the list is grayed, and may be out of sight
+            tips[self.why_untranslated] = True
+        more = {**extras, "warn": lambda text: tips.setdefault(text, True)}
         jobs = [link] if link else videos
         for number, job in enumerate(jobs, 1):
             name = None if link else job.name
@@ -1003,11 +1116,11 @@ class App:
                 notes.check(stop)
                 if link:
                     self.later(lambda: self.t("Downloading the video…"))
-                    made = notes_from_link(job, folder, keep_video, stop, progress, *choices, **extras)
+                    made = notes_from_link(job, folder, keep_video, stop, progress, *choices, **more)
                     history.remember(self.folder, links.clean_link(link), made)
                 else:
                     made = notes.make_notes(job, progress, *choices, stop=stop,
-                                            into=self.settings["notes_folder"], **extras)
+                                            into=self.settings["notes_folder"], **more)
                     history.remember(self.folder, str(job), made)
                 done.append(made)
             except notes.Cancelled:
@@ -1019,9 +1132,9 @@ class App:
                 problems.append((name, None, (type(error).__name__,)))
             remarks[getattr(extras.get("local"), "remark", "")] = True  # in order, each said once
         remark = " ".join(filter(None, remarks))
-        self.root.after(0, lambda: self.finish(done, problems, cancelled, remark))
+        self.root.after(0, lambda: self.finish(done, problems, cancelled, remark, list(tips)))
 
-    def finish(self, done, problems, cancelled=False, remark=""):
+    def finish(self, done, problems, cancelled=False, remark="", tips=()):
         self.busy = False
         if self.closing:
             self.root.destroy()
@@ -1042,6 +1155,7 @@ class App:
                 lines.append(self.t("Cancelled."))
             if remark:  # what a local model could not do; text and subtitle files have no room to say it
                 lines.append(remark)
+            lines += [self.t(tip) for tip in tips]
             return "\n".join(lines)
 
         self.tell(report, bad=bool(problems or remark))

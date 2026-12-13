@@ -1,4 +1,5 @@
 """Turns a video or audio file into Markdown notes: what is said and what is on screen. All of it runs here."""
+import collections
 import contextlib
 import os
 import re
@@ -41,6 +42,13 @@ NEW_WORDS = 5  # this many new words make a new screen; short changing captions 
 CHANGED = 30  # average brightness change that means a different picture
 LONGEST = 7  # seconds a subtitle may stay; sung lines can otherwise hang on the picture
 UNSURE = 0.7  # below this average word probability a line is marked; clear speech stayed above 0.8 in testing
+# Written in Simplified letters, so the speech model writes them too. It also halved its errors in testing.
+HINTS = {"zh": "以下是普通话的句子，使用简体中文。"}
+MAYBE_JAVANESE = "This may be Javanese. If so, choose Javanese under Video language and make the notes again."
+NO_JAVANESE = ("Not translated: Javanese needs a Gemma 4 model, the bigger speech model and Javanese chosen under "
+               "Video language.")
+CANNOT_JAVANESE = "Not translated: Crumbnote cannot translate Javanese speech yet."  # the copy with no local model
+TRY_BIGGER = "Chinese and Japanese come out better with the bigger speech model, under Preferences, Advanced."
 
 
 class Problem(Exception):
@@ -146,6 +154,38 @@ def words(lines):
 def amount(found):
     """How many words that is: two character pairs carry about as much as one spaced word."""
     return sum(0.5 if re.match(rf"[{UNSPACED}]", word) else 1 for word in found)
+
+
+def readable(line):
+    """Whether screen text says anything: not a lone key, number or icon."""
+    if sum(map(str.isalnum, line)) > 1:  # one character is a key or a misread icon
+        return True
+    return bool(re.search(r"\d\s*[%€¥]|[$€£¥]\s*\d", line))
+
+
+def known_words(folder):
+    """Whether the speech model in folder already has a word as a single piece. Such a word is no name it needs
+    help with."""
+    try:
+        from tokenizers import Tokenizer
+        pieces = Tokenizer.from_file(str(folder / "tokenizer.json"))
+    except Exception:  # the library raises plain Exception for a file it cannot read
+        return lambda word: False
+    return lambda word: any(len(pieces.encode(" " + form, add_special_tokens=False).ids) == 1
+                            for form in (word, word.lower()))
+
+
+def names(screens, most=8, known=lambda word: False):
+    """Names the screen shows again and again, as a hint for the speech model: capitalised words on three screens
+    or more that never appear there in small letters and are not everyday words."""
+    shown, small = collections.Counter(), set()
+    for look in screens:
+        found = re.findall(r"[A-Za-z]{4,20}", " ".join(look["lines"]))
+        small.update(word for word in found if word.islower())
+        shown.update({word for word in found if word[0].isupper() and not word.isupper()})
+    everyday = small | translate.ENGLISH | translate.INDONESIAN | translate.ALSO_INDONESIAN
+    return [word for word, times in shown.most_common()
+            if times > 2 and word.lower() not in everyday and not known(word)][:most]
 
 
 def pick_screens(looks):
@@ -330,7 +370,8 @@ def made_up(part):
 
 
 def listen(video, work, language=None, folder=MODEL, stop=None, gpu=False, slower=lambda: None,
-           heard_up_to=lambda percent: None, doubted=None):
+           heard_up_to=lambda percent: None, doubted=None, keep_javanese=False, javanese=lambda: None,
+           names=()):
     """Returns the spoken lines and the language they are in. Give language to skip the guessing."""
     kinds = run("ffprobe", "-v", "error", *read_in(video), "-show_entries", "stream=codec_type", "-of", "csv=p=0")
     if "audio" not in kinds.stdout:
@@ -350,9 +391,15 @@ def listen(video, work, language=None, folder=MODEL, stop=None, gpu=False, slowe
             # The language is judged on the parts that are plainly speech, so a silent or musical start does not
             # decide it. The words are then taken from all the sound: a speech filter drops most singing.
             spoken = language or model.detect_language(audio, vad_filter=True)[0]
+            # The bigger model takes plain Indonesian for Javanese and their scores overlap, so only a choice
+            # makes it Javanese.
+            if not language and spoken == "jw" and not keep_javanese:
+                spoken = "id"
+                javanese()
             # Word times are needed too: without the filter a line can claim to start in the silence before it.
             parts, heard = model.transcribe(audio, language=spoken, vad_filter=False, word_timestamps=True,
-                                            condition_on_previous_text=False)  # or it can loop on a phrase
+                                            condition_on_previous_text=False,  # or it can loop on a phrase
+                                            hotwords=" ".join(filter(None, (HINTS.get(spoken), ", ".join(names)))) or None)
             speech = []
             for part in parts:  # worked out one at a time, so Cancel can come between them
                 check(stop)
@@ -404,13 +451,13 @@ def watch(video, work, progress, stop=None, gpu=False, slower=lambda: None):
         with Image.open(picture) as image:
             pixels = image.convert("L").resize((32, 32)).tobytes()
         looks.append({"time": number * EVERY, "pixels": pixels, "picture": picture,
-                      "lines": [text for _, text, score in found or [] if float(score) >= 0.6]})
+                      "lines": [text for _, text, score in found or [] if float(score) >= 0.6 and readable(text)]})
     return looks
 
 
 def make_notes(video, progress=lambda text, *values: None, target=None, language=None, better=False,
                stop=None, pictures=True, output="md", include=("said", "screen"), gpu=False, into=None, originals=True,
-               local=None):
+               local=None, warn=lambda text: None):
     """Writes one file beside the video and returns its path. output is "md" for notes (with <name>-frames
     if pictures are kept), "txt" for the words alone or "srt" for subtitles. target is a language to
     translate into, or None. include says whether to take down what is said, what is on screen, or both;
@@ -441,19 +488,25 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
         local.remark = ""  # one model serves several files; each has its own warnings
     held = contextlib.closing(local) if local else contextlib.nullcontext()  # the model is let go however this ends
     with held, tempfile.TemporaryDirectory(prefix="crumbnote-") as work:
-        speech, heard, doubted = [], None, set()
+        speech, heard, doubted, maybe = [], None, set(), []
+        # The screen is read first: names it shows help the speech model spell them.
+        screens = (pick_screens(watch(video, work, progress, stop, screen_card,
+                                      lambda: progress("Graphics card failed, using the processor")))
+                   if "screen" in include else [])
+        hints = names(screens, known=known_words(model)) if screens and "said" in include else []
         if "said" in include:
             listening = f"Listening to the {'recording' if recording else 'video'} ({{}}%)"
             progress(listening, 0)
             speech, heard = listen(video, work, listen_as(language, better), model, stop, speech_card,
                                    lambda: progress("Graphics card failed, using the processor"),
-                                   lambda percent: progress(listening, percent), doubted=doubted)
+                                   lambda percent: progress(listening, percent), doubted=doubted,
+                                   keep_javanese=language == "jw", javanese=lambda: maybe.append(True), names=hints)
         if output == "srt" and not speech:
             raise Problem("No speech found.")
         spoken = language or heard
-        screens = (pick_screens(watch(video, work, progress, stop, screen_card,
-                                      lambda: progress("Graphics card failed, using the processor")))
-                   if "screen" in include else [])
+        if local and speech and screens:
+            seen = [line for look in screens for line in look["lines"]]
+            speech, doubted = local.correct(speech, seen, doubted, progress, stop, hints)
         translated, remark, points = {}, "", []
         if target and spoken in translate.SPOKEN:
             progress("Translating")
@@ -470,10 +523,18 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
                 translated = translate.translate(said, shown, spoken, target, device="cpu")
             # A local model, where this copy has one chosen, redoes the spoken lines. The standard translations
             # stand in for any line it gets wrong, so theirs are made first.
-            if local and said and translate.CODES.get(spoken) not in (None, target):
+            # Javanese is read only by a local model, from words the bigger model heard knowing what they were.
+            javanese = spoken == "jw"
+            reads = bool(local) and better and language == "jw" and local.reads("jv")
+            if local and said and translate.CODES.get(spoken) not in (None, target) and (reads or not javanese):
                 translated.update(local.translate(said, video.stem, translate.CODES[spoken], target, progress, stop))
             if translate.CODES.get(spoken) == target and not translated:
                 remark = f"Not translated: the speech is already {translate.TARGETS[target]}."
+            if javanese and said and not reads:
+                if output != "md":
+                    raise Problem("This speech language cannot be translated. Choose None under Translate to.")
+                remark = NO_JAVANESE if local else CANNOT_JAVANESE
+                warn(remark)
         elif target:
             if output != "md":  # a file in the wrong language would be mistaken for the translation
                 raise Problem("This speech language cannot be translated. Choose None under Translate to.")
@@ -482,6 +543,11 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
             wanted = target if translated else translate.CODES.get(spoken, "en")
             points = local.summary(speech, wanted, progress, stop)
             speech, translated, doubted = local.tidy(speech, translated, doubted, progress, stop)
+        if maybe:
+            remark = f"{remark} {MAYBE_JAVANESE}".strip()
+            warn(MAYBE_JAVANESE)
+        if speech and spoken in ("zh", "ja") and not better:
+            warn(TRY_BIGGER)
         if local and local.remark:
             remark = f"{remark} {local.remark}".strip()
         check(stop)  # the last moment to stop: from here the file is written

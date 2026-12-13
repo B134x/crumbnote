@@ -242,6 +242,72 @@ class Graphics(unittest.TestCase):
         self.assertEqual(tried, ["cuda", "cpu"])
 
 
+class Hearing(unittest.TestCase):
+    def heard(self, detected, **more):
+        model = mock.Mock()
+        model.detect_language.return_value = (detected, 1.0, [])
+        model.transcribe.return_value = ([], mock.Mock(language=detected))
+        with mock.patch.object(notes, "run", return_value=mock.Mock(stdout="audio", returncode=0)), \
+                mock.patch.object(notes, "samples", return_value=[0] * 16000), \
+                mock.patch("faster_whisper.WhisperModel", return_value=model):
+            notes.listen(Path("a.mp4"), Path("."), **more)
+        return model.transcribe.call_args.kwargs
+
+    def test_javanese_is_not_picked_without_being_chosen(self):
+        said = []
+        self.assertEqual(self.heard("jw", javanese=lambda: said.append(True))["language"], "id")
+        self.assertEqual(said, [True])
+        self.assertEqual(self.heard("jw", keep_javanese=True)["language"], "jw")
+
+    def test_chinese_is_asked_for_in_simplified_letters(self):
+        self.assertIn("简体中文", self.heard("zh")["hotwords"])
+        self.assertIsNone(self.heard("en")["hotwords"])
+
+
+class Names(unittest.TestCase):
+    def screens(self, *texts):
+        return [{"lines": [text]} for text in texts]
+
+    def test_a_name_shown_again_and_again_is_a_hint_and_everyday_words_are_not(self):
+        shown = self.screens("Open Gauth now", "Gauth answers Please", "Ask Gauth Please", "Please wait Kenya",
+                             "please", "Kenya")
+        self.assertEqual(notes.names(shown), ["Gauth"])
+
+    def test_a_word_the_speech_model_already_knows_is_not_a_name(self):
+        shown = self.screens(*["Gauth Queen Update"] * 3)
+        self.assertEqual(notes.names(shown, known=lambda word: word in {"Queen", "Update"}), ["Gauth"])
+
+    def test_it_goes_to_the_speech_model(self):
+        model = mock.Mock()
+        model.detect_language.return_value = ("id", 1.0, [])
+        model.transcribe.return_value = ([], mock.Mock(language="id"))
+        with mock.patch.object(notes, "run", return_value=mock.Mock(stdout="audio", returncode=0)), \
+                mock.patch.object(notes, "samples", return_value=[0] * 16000), \
+                mock.patch("faster_whisper.WhisperModel", return_value=model):
+            notes.listen(Path("a.mp4"), Path("."), names=["Gauth", "Quizlet"])
+        self.assertEqual(model.transcribe.call_args.kwargs["hotwords"], "Gauth, Quizlet")
+
+
+class ScreenNoise(unittest.TestCase):
+    def test_single_keys_and_icons_are_not_screen_text(self):
+        lines = ["Q", "{}", "* |", "8", "个", "Wx", "Gauth", "登录"]
+        self.assertEqual([line for line in lines if notes.readable(line)], ["Wx", "Gauth", "登录"])
+        self.assertTrue(all(map(notes.readable, ["5%", "$5", "5 €"])))  # a short figure is still a figure
+
+
+class TryBigger(unittest.TestCase):
+    def test_chinese_and_japanese_suggest_the_bigger_model(self):
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder, "a.mp3")
+            video.write_bytes(b"v")
+            for spoken, expected in (("zh", [notes.TRY_BIGGER]), ("ja", [notes.TRY_BIGGER]), ("en", [])):
+                warned = []
+                with mock.patch.object(notes, "listen", return_value=([(0, "hello", 1)], spoken)), \
+                        mock.patch.object(Path, "is_file", return_value=True):
+                    notes.make_notes(video, warn=warned.append)
+                self.assertEqual(warned, expected, spoken)
+
+
 class Originals(unittest.TestCase):
     def test_the_translation_can_take_the_originals_place(self):
         screens = [({"time": 0, "lines": ["Login rules"]}, None)]
