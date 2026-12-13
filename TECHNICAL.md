@@ -20,7 +20,7 @@ Subtitles need the sound alone, so Crumbnote skips reading the screen and finish
 
 On first launch the Windows program downloads models from Hugging Face and argos-net.com and checks each against a recorded checksum. Running from source, `setup_app.py` also downloads Python packages from PyPI, checked by hash. The bigger speech model, if you ask for it, comes from Hugging Face.
 
-After that your videos and notes stay on your computer, and Crumbnote sends no usage data. It keeps your settings and history in `Documents/Crumbnote/data`.
+After that your videos and notes stay on your computer, and Crumbnote sends no usage data. It keeps your settings and history in `Documents/Crumbnote/data`, and the Windows program keeps its models in `%LOCALAPPDATA%\Crumbnote\models`, so a newer version finds them. If the program is on another drive than Windows, models from an earlier version stay in its folder.
 
 ## Options
 
@@ -85,6 +85,21 @@ Measured on a laptop with an RTX 4060, on a 143-second video:
 | Notes with English translation | 85 s | 24 s |
 
 Scaled to an hour, notes would take about 10 minutes on that card and subtitles about 3. That is an estimate. Choosing **Speech** alone under **Include** skips the screen.
+
+### 0.1.0 and 0.1.3
+
+I ran both Windows programs on the same laptop, with speech on the processor and other programs open. Times and memory are medians.
+
+| | 0.1.0 | 0.1.3 |
+|---|---|---|
+| Download | 207 MB | 207 MB |
+| Window appears | 0.41 s | 0.41 s |
+| Memory while idle | 67 MB | 67 MB |
+| Peak memory while working | 3.5 GB | 3.5 GB |
+| Talk, 2 min 15 s | 49 s, 327 words | 36 s, 326 words |
+| Song, 4 min 36 s | 39 s, 163 words | 47 s, 241 words |
+
+0.1.3 writes more of a song because it listens to all of the sound, and takes longer over it. On the talk, 0.1.0 ranged from 43 to 65 seconds, so I don't count the difference as a gain. I counted words; I did not check them for accuracy.
 
 ### Using a graphics card
 
