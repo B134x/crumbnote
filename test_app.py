@@ -77,14 +77,30 @@ class Preferences(unittest.TestCase):
             wrong = ('{"app_language": "xx", "better_speech": "yes", "video_language": "Latin", "translate_to": "jv", '
                      '"save_as": ["exe"], "output": "exe", "include": [], "keep_videos": "no", "notes_folder": "not/a/full/path"}')
             for damaged in ["{not json", "[]", wrong, '{"video_language": [], "save_as": 5, "notes_folder": 5}']:
-                (folder / "settings.json").write_text(damaged, encoding="utf-8")
+                (folder / "data" / "settings.json").write_text(damaged, encoding="utf-8")
                 self.assertEqual(app.read_settings(folder), plain, damaged)
 
     def test_the_old_indonesian_tick_and_an_unticked_format_carry_over(self):
         with tempfile.TemporaryDirectory() as folder:
-            Path(folder, "settings.json").write_text('{"indonesian": true, "save_as": ["srt"], "output": "md"}')
+            Path(folder, "data").mkdir()
+            Path(folder, "data", "settings.json").write_text('{"indonesian": true, "save_as": ["srt"], "output": "md"}')
             saved = app.read_settings(Path(folder))
             self.assertEqual((saved["translate_to"], saved["save_as"], saved["output"]), ("id", ["srt"], "srt"))
+
+
+class DataFolder(unittest.TestCase):
+    def test_files_from_an_earlier_version_move_into_data_and_newer_ones_are_kept(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            (folder / "settings.json").write_text("old settings")
+            (folder / "history.json").write_text("old history")
+            (folder / "notes.md").write_text("mine")
+            (folder / "data").mkdir()
+            (folder / "data" / "history.json").write_text("new history")
+            app.history.tidy(folder)
+            self.assertEqual((folder / "data" / "settings.json").read_text(), "old settings")
+            self.assertEqual((folder / "data" / "history.json").read_text(), "new history")
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), ["data", "history.json", "notes.md"])
 
 
 @unittest.skipUnless(app.links, "this copy has no link pasting")

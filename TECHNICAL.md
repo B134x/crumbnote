@@ -20,7 +20,7 @@ Subtitles need the sound alone, so Crumbnote skips reading the screen and finish
 
 On first launch the Windows program downloads models from Hugging Face and argos-net.com and checks each against a recorded checksum. Running from source, `setup_app.py` also downloads Python packages from PyPI, checked by hash. The bigger speech model, if you ask for it, comes from Hugging Face.
 
-After that your videos and notes stay on your computer, and Crumbnote sends no usage data. It keeps your settings in `Documents/Crumbnote`.
+After that your videos and notes stay on your computer, and Crumbnote sends no usage data. It keeps your settings and history in `Documents/Crumbnote/data`.
 
 ## Options
 

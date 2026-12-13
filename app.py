@@ -53,7 +53,7 @@ def open_path(path):
 def read_settings(folder):
     """The saved preferences. Anything missing or damaged falls back to the plain choice."""
     try:
-        saved = dict(json.loads((folder / "settings.json").read_text(encoding="utf-8")))
+        saved = dict(json.loads((history.data(folder) / "settings.json").read_text(encoding="utf-8")))
     except (OSError, ValueError, TypeError):
         saved = {}
 
@@ -83,8 +83,8 @@ def read_settings(folder):
 def write_settings(folder, settings):
     """Saving is a convenience: Windows can block writing to Documents, and the app must carry on."""
     with contextlib.suppress(OSError):
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / "settings.json").write_text(json.dumps(settings, indent=1), encoding="utf-8")
+        history.data(folder).mkdir(parents=True, exist_ok=True)
+        (history.data(folder) / "settings.json").write_text(json.dumps(settings, indent=1), encoding="utf-8")
 
 
 def model_command(*names):
@@ -232,6 +232,7 @@ def dropdown(parent, labels, chosen, marked=()):
 class App:
     def __init__(self, root, folder=notes.FOLDER):
         self.root, self.folder, self.videos, self.made, self.busy, self.past = root, folder, [], None, False, []
+        history.tidy(folder)  # before anything reads them
         self.settings, self.open, self.downloading = read_settings(folder), set(), None
         root.title("Crumbnote")
         set_icon(root)
