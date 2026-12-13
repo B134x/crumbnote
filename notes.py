@@ -405,7 +405,7 @@ def watch(video, work, progress, stop=None, gpu=False, slower=lambda: None):
 
 def make_notes(video, progress=lambda text, *values: None, target=None, language=None, better=False,
                stop=None, pictures=True, output="md", include=("said", "screen"), gpu=False, into=None, originals=True,
-               finer=None):
+               local=None):
     """Writes one file beside the video and returns its path. output is "md" for notes (with <name>-frames
     if pictures are kept), "txt" for the words alone or "srt" for subtitles. target is a language to
     translate into, or None. include says whether to take down what is said, what is on screen, or both;
@@ -432,7 +432,8 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
     if not all(file.is_file() for file in needed):
         raise Problem("A model is missing. Run get_model.py first.")
     _, speech_card, screen_card = card() if gpu else (False, False, False)
-    with tempfile.TemporaryDirectory(prefix="crumbnote-") as work:
+    held = contextlib.closing(local) if local else contextlib.nullcontext()  # the model is let go however this ends
+    with held, tempfile.TemporaryDirectory(prefix="crumbnote-") as work:
         speech, heard, doubted = [], None, set()
         if "said" in include:
             listening = f"Listening to the {'recording' if recording else 'video'} ({{}}%)"
@@ -460,11 +461,10 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
                     raise
                 progress("Graphics card failed, using the processor")
                 translated = translate.translate(said, shown, spoken, target, device="cpu")
-            # A local model, where this copy has one chosen, redoes the spoken lines. The others stand in for
-            # any line it gets wrong, so theirs are made first.
-            if finer and said and target == "id" and translate.CODES.get(spoken) == "en":
-                better_lines, remark = finer(said, video.stem, progress, stop)
-                translated.update(better_lines)
+            # A local model, where this copy has one chosen, redoes the spoken lines. The standard translations
+            # stand in for any line it gets wrong, so theirs are made first.
+            if local and said and translate.CODES.get(spoken) not in (None, target):
+                translated.update(local.translate(said, video.stem, translate.CODES[spoken], target, progress, stop))
             if translate.CODES.get(spoken) == target and not translated:
                 remark = f"Not translated: the speech is already {translate.TARGETS[target]}."
         elif target:
