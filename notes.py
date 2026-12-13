@@ -471,6 +471,8 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
             if output != "md":  # a file in the wrong language would be mistaken for the translation
                 raise Problem("This speech language cannot be translated. Choose None under Translate to.")
             remark = "Not translated: Crumbnote cannot translate this speech language."
+        if local and local.remark:
+            remark = f"{remark} {local.remark}".strip()
         check(stop)  # the last moment to stop: from here the file is written
         if output != "md":
             path = free_path(video, target if translated else "", f".{output}", into)

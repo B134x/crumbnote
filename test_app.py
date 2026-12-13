@@ -135,6 +135,16 @@ class BiggerModel(unittest.TestCase):
                 self.assertFalse(notes.have_better())
 
 
+class LocalModelWarning(unittest.TestCase):
+    def test_the_window_says_when_the_local_model_did_not_help(self):
+        shown = []
+        window = mock.Mock(closing=False, t=lambda text, *values: text.format(*values))
+        window.tell = lambda message, bad=False: shown.append((message(), bad))
+        app.App.finish(window, [Path("a.srt")], [], remark="The local model did not run.")
+        app.App.finish(window, [Path("a.srt")], [])
+        self.assertEqual(shown, [("Saved a.srt\nThe local model did not run.", True), ("Saved a.srt", False)])
+
+
 class DataFolder(unittest.TestCase):
     def test_files_from_an_earlier_version_move_into_data_and_newer_ones_are_kept(self):
         with tempfile.TemporaryDirectory() as folder:

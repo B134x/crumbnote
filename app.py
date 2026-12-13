@@ -963,9 +963,10 @@ class App:
                 problems.append((name, problem.text, problem.values))
             except Exception as error:  # a damaged file must not leave the window stuck
                 problems.append((name, None, (type(error).__name__,)))
-        self.root.after(0, lambda: self.finish(done, problems, cancelled))
+        remark = getattr(extras.get("local"), "remark", "")
+        self.root.after(0, lambda: self.finish(done, problems, cancelled, remark))
 
-    def finish(self, done, problems, cancelled=False):
+    def finish(self, done, problems, cancelled=False, remark=""):
         self.busy = False
         if self.closing:
             self.root.destroy()
@@ -984,9 +985,11 @@ class App:
                     lines.append(f"{name}: {self.t(text, *values)}")
             if cancelled:
                 lines.append(self.t("Cancelled."))
+            if remark:  # what a local model could not do; text and subtitle files have no room to say it
+                lines.append(remark)
             return "\n".join(lines)
 
-        self.tell(report, bad=bool(problems))
+        self.tell(report, bad=bool(problems or remark))
         self.fill()
         self.refresh()
 
