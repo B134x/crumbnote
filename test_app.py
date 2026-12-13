@@ -40,6 +40,7 @@ class Words(unittest.TestCase):
         found |= set(app.INCLUDES.values())
         found |= {"How it works", "Licences", "GitHub", "Check for updates"}
         found |= {app.card_notice(*state) for state in itertools.product((True, False), repeat=3)}
+        found |= set(app.unavailable(None, [Path("a.mp3")]).values())
         self.assertGreater(len(found), 30)
         self.assertEqual(found - set(ui_text.TEXT), set())
 
@@ -143,6 +144,14 @@ class LocalModelWarning(unittest.TestCase):
         app.App.finish(window, [Path("a.srt")], [], remark="The local model did not run.")
         app.App.finish(window, [Path("a.srt")], [])
         self.assertEqual(shown, [("Saved a.srt\nThe local model did not run.", True), ("Saved a.srt", False)])
+
+
+class Grayed(unittest.TestCase):
+    def test_only_what_cannot_be_used_is_grayed_and_each_says_why(self):
+        self.assertEqual(app.unavailable(None, [Path("a.mp4")]), {"originals": "Choose Translate to first"})
+        self.assertEqual(app.unavailable("id", [Path("a.ogg"), Path("b.MP3")]), {"screen": "Audio has no screen"})
+        self.assertEqual(app.unavailable("id", [Path("a.ogg"), Path("b.mp4")]), {})
+        self.assertEqual(app.unavailable("id", []), {})
 
 
 class DataFolder(unittest.TestCase):

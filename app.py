@@ -29,6 +29,7 @@ except ImportError:  # only the owner's copy has the local model setting
 
 EDGE, INK, SOFT = "#cccccc", "#111111", "#f2f2f2"
 QUIET, BAD = "#555555", "#b00020"
+FAINT = "#9a9a9a"  # the words in a grayed field
 MARK = "#b7860b"  # a yellow dark enough to see on white
 MARK_WORDS = "#8a6508"  # the same, darker: words need more contrast than a square does
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -133,6 +134,16 @@ def arrived(folder, expected, before=0):
     return min(0.99, max(0, size - before) / expected)
 
 
+def unavailable(translate_to, videos):
+    """{control: reason} for what cannot do anything with the present choices; those are grayed."""
+    blocked = {}
+    if not translate_to:
+        blocked["originals"] = "Choose Translate to first"
+    if videos and all(video.suffix.lower() in notes.AUDIO_TYPES for video in videos):
+        blocked["screen"] = "Audio has no screen"
+    return blocked
+
+
 def about_links(folder, page=home.PAGE):
     """The links in About, as (label, file or address). A link with nothing behind it is left out."""
     def first(*names):
@@ -197,7 +208,8 @@ def plain_white(root):
         # A read-only list otherwise keeps a coloured highlight and border after a choice.
         style.map(name, fieldbackground=[("readonly", fill)], background=[("active", SOFT), ("readonly", fill)],
                   selectbackground=[("readonly", fill)], selectforeground=[("readonly", words)],
-                  foreground=[("readonly", words)], bordercolor=[("focus", edge)], lightcolor=[("focus", fill)])
+                  foreground=[("disabled", FAINT), ("readonly", words)], bordercolor=[("focus", edge)],
+                  lightcolor=[("focus", fill)])
     # The narrow arrow beside the main button. It holds no text: letters would show through the arrow.
     style.configure("Split.TCombobox", padding=(0, 6), foreground="white", fieldbackground="white", background="white",
                     bordercolor=EDGE, lightcolor="white", darkcolor="white", arrowcolor=INK,
@@ -215,7 +227,8 @@ def plain_white(root):
     style.map("TCheckbutton", background=[("active", "white")])
     style.configure("TCheckbutton", indicatorsize=round(root.winfo_fpixels("1i") / 9), indicatormargin=(0, 0, 6, 0))
     style.configure("TEntry", padding=6, fieldbackground="white", bordercolor=EDGE, lightcolor="white")
-    style.map("TEntry", fieldbackground=[("readonly", "white")], foreground=[("readonly", QUIET)])
+    style.map("TEntry", fieldbackground=[("readonly", "white"), ("disabled", "white")],
+              foreground=[("disabled", FAINT), ("readonly", QUIET)])
     style.configure("Quiet.TLabel", foreground=QUIET)
 
 
@@ -372,15 +385,18 @@ class App:
         key.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
         ttk.Label(key, image=self.mark).pack(side="left", padx=(0, 6))
         ttk.Label(key, text=self.t("less reliable"), style="Quiet.TLabel").pack(side="left")
-        translating = ttk.Frame(options)
-        translating.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        under_translate = ttk.Frame(options)
+        under_translate.grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        translating = ttk.Frame(under_translate)
+        translating.pack(anchor="w")
+        self.reasons = {"originals": ttk.Label(under_translate, style="Quiet.TLabel")}  # why a control is grayed
         ttk.Label(translating, text=self.t("Translate to")).pack(side="left", padx=(0, 8))
         targets = ["", *translate.TARGETS]
         self.targets = dropdown(translating, [self.target_label(code) for code in targets],
                                 lambda number: self.translate_to.set(targets[number]))
         self.targets.pack(side="left")
-        ttk.Checkbutton(translating, text=self.t("Keep original"), variable=self.originals).pack(
-            side="left", padx=(12, 0))
+        self.original_tick = ttk.Checkbutton(translating, text=self.t("Keep original"), variable=self.originals)
+        self.original_tick.pack(side="left", padx=(12, 0))
 
         self.toggle = ttk.Button(options, command=lambda: self.show("history"))
         self.toggle.grid(row=4, column=0, sticky="w", pady=(16, 0))
@@ -435,9 +451,13 @@ class App:
                             command=lambda key=key: self.change_save_as(key)).pack(side="left", padx=(0, 12))
 
         _, holding = named(2, self.t("Include"))
+        ticks = {}
         for key, label in INCLUDES.items():
-            ttk.Checkbutton(holding, text=self.t(label), variable=self.includes[key],
-                            command=lambda key=key: self.change_include(key)).pack(side="left", padx=(0, 12))
+            ticks[key] = ttk.Checkbutton(holding, text=self.t(label), variable=self.includes[key],
+                                         command=lambda key=key: self.change_include(key))
+            ticks[key].pack(side="left", padx=(0, 12))
+        self.screen_tick = ticks["screen"]
+        self.reasons["screen"] = ttk.Label(holding, style="Quiet.TLabel")
 
         naming, where = named(3, self.t("Save to"))  # the box shows the folder, the button changes it
         where.columnconfigure(0, weight=1)
@@ -548,6 +568,7 @@ class App:
         self.show_output()
         self.show_target()
         self.show_summary()
+        self.gray()
 
     def offered(self):
         """What the list beside the button holds: the formats ticked under Save as."""
@@ -652,7 +673,21 @@ class App:
         self.clock["text"] = f"{done}{minutes}:{seconds:02}"
         self.root.after(500, self.tick, began)
 
+    def gray(self):
+        """Grays what cannot do anything just now, with the reason beside it."""
+        blocked = unavailable(self.translate_to.get(), self.videos)
+        for key, tick in (("originals", self.original_tick), ("screen", self.screen_tick)):
+            tick.state(["disabled" if key in blocked else "!disabled"])
+            if key in blocked:
+                self.reasons[key]["text"] = self.t(blocked[key])
+                self.reasons[key].pack(side="left" if key == "screen" else "top", anchor="e")
+            else:
+                self.reasons[key].pack_forget()
+        if localai:
+            localai.gray(self)
+
     def refresh(self):
+        self.gray()
         ready = not self.busy and bool(self.link.get().strip() or self.videos)
         self.make["state"] = "normal" if ready else "disabled"
         self.choose["state"] = "disabled" if self.busy else "normal"
