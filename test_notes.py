@@ -255,7 +255,7 @@ class Singing(unittest.TestCase):
         asked = {}
 
         def piece(text, no_speech, sureness):
-            words = [mock.Mock(start=20, end=21), mock.Mock(start=21, end=22)]  # the piece itself claims 0 to 30
+            words = [mock.Mock(start=20, end=21, probability=0.9), mock.Mock(start=21, end=22, probability=0.9)]  # the piece itself claims 0 to 30
             return mock.Mock(text=text, start=0, end=30, words=words, no_speech_prob=no_speech, avg_logprob=sureness)
 
         pieces = [piece("sung over music", 0.83, -0.9), piece("quiet but clear", 0.95, -0.2), piece("made up", 0.95, -0.9)]
@@ -283,7 +283,7 @@ class BothLanguages(unittest.TestCase):
     def test_text_keeps_the_original_with_the_translation_under_it(self):
         screens = [({"time": 0, "lines": ["Aturan masuk"]}, None)]
         self.assertEqual(notes.plain_text(self.said, screens, {**self.other, "Aturan masuk": "Login rules"}, originals=True),
-                         "Halo semua\nHello everyone\n\nServer\n\nAturan masuk\nLogin rules\n")
+                         "What's said\nHalo semua\nHello everyone\n\nServer\n\nWhat's on screen\nAturan masuk\nLogin rules\n")
 
     def test_a_subtitle_shows_both_and_an_unchanged_line_once(self):
         self.assertEqual(notes.subtitles(self.said, self.other, originals=True),
@@ -312,6 +312,38 @@ class Headings(unittest.TestCase):
 
     def test_a_single_part_has_no_heading(self):
         self.assertEqual(notes.plain_text([(0, "spoken", 1)], [], {}), "spoken\n")
+
+
+class Doubtful(unittest.TestCase):
+    def test_a_line_the_speech_model_was_unsure_of_is_noted(self):
+        def piece(text, *sureness):
+            words = [mock.Mock(start=0, end=1, probability=p) for p in sureness]
+            return mock.Mock(text=text, start=0, end=1, words=words, no_speech_prob=0.0, avg_logprob=-0.2)
+
+        model = mock.Mock()
+        model.detect_language.return_value = ("en", 1.0, [])
+        model.transcribe.return_value = ([piece("clear words", 0.95, 0.85), piece("mumbled words", 0.9, 0.3)],
+                                         mock.Mock(language="en"))
+        doubted = set()
+        with mock.patch.object(notes, "run", return_value=mock.Mock(stdout="audio", returncode=0)), \
+                mock.patch.object(notes, "samples", return_value=[0] * 16000), \
+                mock.patch("faster_whisper.WhisperModel", return_value=model):
+            notes.listen(Path("a.mp4"), Path("."), doubted=doubted)
+        self.assertEqual(doubted, {"mumbled words"})
+
+    def test_notes_and_text_files_mark_it_and_leave_clear_lines_alone(self):
+        speech = [(0, "clear words", 1), (2, "mumbled words", 3)]
+        page = notes.build("a", speech, [], include=("said",), doubted={"mumbled words"})
+        self.assertIn("**0:02** mumbled words *(unsure)*", page)
+        self.assertIn("**0:00** clear words\n", page)
+        self.assertIn("speech model doubted", page)
+        self.assertNotIn("doubted", notes.build("a", speech, [], include=("said",)))
+        self.assertEqual(notes.plain_text(speech, [], {}, doubted={"mumbled words"}), "clear words\nmumbled words (unsure)\n")
+
+    def test_the_mark_follows_a_line_that_its_translation_replaces(self):
+        page = notes.build("a", [(0, "gumam", 1)], [], {"gumam": "mumble"}, target="en", include=("said",),
+                           originals=False, doubted={"gumam"})
+        self.assertIn("mumble *(unsure)*", page)
 
 
 class Lists(unittest.TestCase):

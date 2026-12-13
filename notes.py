@@ -39,6 +39,7 @@ AUDIO_TYPES = (".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aac", ".flac")  # voic
 EVERY = 1.5  # seconds between looks at the screen
 NEW_WORDS = 5  # this many new words make a new screen; short changing captions stay below it
 CHANGED = 30  # average brightness change that means a different picture
+UNSURE = 0.7  # below this average word probability a line is marked; clear speech stayed above 0.8 in testing
 
 
 class Problem(Exception):
@@ -174,12 +175,13 @@ def language_line(spoken, chosen):
 
 
 def build(name, speech, screens, translated=None, remark="", heard="", target="id", include=("said", "screen"), originals=True,
-          recording=False):
+          recording=False, doubted=()):
     """translated maps an original line to its translation into target; remark is a line about that,
     heard about the speech."""
     translated = {line: other for line, other in (translated or {}).items() if other != line}
     mark = target.upper()
     if translated and not originals:  # the translation takes each line's place
+        doubted = {translated.get(line, line) for line in doubted}
         speech = [(start, translated.get(text, text), *rest) for start, text, *rest in speech]
         screens = [({**look, "lines": [translated.get(line, line) for line in look["lines"]]}, image)
                    for look, image in screens]
@@ -196,10 +198,12 @@ def build(name, speech, screens, translated=None, remark="", heard="", target="i
         page += [remark, ""]
     if heard:
         page += [heard, ""]
+    if any(text in doubted for _, text, *_ in speech):
+        page += ["Lines marked (unsure) are ones the speech model doubted. Check them against the sound.", ""]
     if "said" in include:
         page += ["## What's said", ""]
     for start, text, *_ in speech:
-        page += [f"**{stamp(start)}** {escape(text)}", ""]
+        page += [f"**{stamp(start)}** {escape(text)}" + (" *(unsure)*" if text in doubted else ""), ""]
         if text in translated:
             page += [f"*{mark}:* {escape(translated[text])}", ""]
     if "said" in include and not speech:
@@ -218,12 +222,12 @@ def build(name, speech, screens, translated=None, remark="", heard="", target="i
     return "\n".join(page)
 
 
-def plain_text(speech, screens, translated, originals=False):
+def plain_text(speech, screens, translated, originals=False, doubted=()):
     """The words alone: what is said, then what is on screen. A translation takes each line's place, or
     goes under it when the originals are kept, with a blank line between pairs."""
     def entry(line):
-        other = translated.get(line, line)
-        return f"{line}\n{other}" if originals and other != line else other
+        other, mark = translated.get(line, line), " (unsure)" if line in doubted else ""
+        return f"{line}{mark}\n{other}" if originals and other != line else other + mark
 
     seen, shown = [], set()
     for look, _ in screens:
@@ -319,7 +323,7 @@ def made_up(part):
 
 
 def listen(video, work, language=None, folder=MODEL, stop=None, gpu=False, slower=lambda: None,
-           heard_up_to=lambda percent: None):
+           heard_up_to=lambda percent: None, doubted=None):
     """Returns the spoken lines and the language they are in. Give language to skip the guessing."""
     kinds = run("ffprobe", "-v", "error", *read_in(video), "-show_entries", "stream=codec_type", "-of", "csv=p=0")
     if "audio" not in kinds.stdout:
@@ -349,6 +353,9 @@ def listen(video, work, language=None, folder=MODEL, stop=None, gpu=False, slowe
                 if part.text.strip() and not made_up(part):
                     start, end = (part.words[0].start, part.words[-1].end) if part.words else (part.start, part.end)
                     speech.append((start, part.text.strip(), end))
+                    sure = [word.probability for word in part.words or []]
+                    if doubted is not None and sure and sum(sure) / len(sure) < UNSURE:
+                        doubted.add(part.text.strip())
             return speech, heard.language if speech else None
         except RuntimeError:  # a missing library, an old driver or too little memory on the card
             if device == "cpu":
@@ -424,13 +431,13 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
         raise Problem("A model is missing. Run get_model.py first.")
     _, speech_card, screen_card = card() if gpu else (False, False, False)
     with tempfile.TemporaryDirectory(prefix="crumbnote-") as work:
-        speech, heard = [], None
+        speech, heard, doubted = [], None, set()
         if "said" in include:
             listening = f"Listening to the {'recording' if recording else 'video'} ({{}}%)"
             progress(listening, 0)
             speech, heard = listen(video, work, listen_as(language, better), model, stop, speech_card,
                                    lambda: progress("Graphics card failed, using the processor"),
-                                   lambda percent: progress(listening, percent))
+                                   lambda percent: progress(listening, percent), doubted=doubted)
         if output == "srt" and not speech:
             raise Problem("No speech found.")
         spoken = language or heard
@@ -466,7 +473,7 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
         if output != "md":
             path = free_path(video, target if translated else "", f".{output}", into)
             page = (subtitles(speech, translated, originals) if output == "srt" else
-                    plain_text(speech, [(look, None) for look in screens], translated, originals))
+                    plain_text(speech, [(look, None) for look in screens], translated, originals, doubted))
             path.write_text(page, encoding="utf-8")
             return path
         name = free_name(video, into)
@@ -479,6 +486,6 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
             placed.append((look, f"{folder.name}/{picture}"))
         path = into / f"{name}.md"
         heard = language_line(spoken, language) if speech else ""
-        path.write_text(build(name, speech, placed, translated, remark, heard, target or "id", include, originals, recording),
+        path.write_text(build(name, speech, placed, translated, remark, heard, target or "id", include, originals, recording, doubted),
                         encoding="utf-8")
     return path
