@@ -84,6 +84,7 @@ def read_settings(folder):
             "keep_original": saved.get("keep_original") is not False,
             "keep_videos": saved.get("keep_videos") is not False,
             "keep_pictures": saved.get("keep_pictures") is not False,
+            "separate_files": saved.get("separate_files") is True,
             "asked_models": saved.get("asked_models") is True,
             "notes_folder": where if isinstance(where, str) and Path(where).is_absolute() else None}
 
@@ -323,6 +324,7 @@ class App:
         self.includes = {key: tk.BooleanVar(root, key in self.settings["include"]) for key in INCLUDES}
         self.keep = tk.BooleanVar(root, self.settings["keep_videos"])
         self.pictures = tk.BooleanVar(root, self.settings["keep_pictures"])
+        self.split = tk.BooleanVar(root, self.settings["separate_files"])
         self.gpu = tk.BooleanVar(root, self.settings["use_gpu"])
         self.originals = tk.BooleanVar(root, self.settings["keep_original"])
         self.stop, self.closing = threading.Event(), False
@@ -333,7 +335,8 @@ class App:
         self.bad = False
         self.draw()
         self.link.trace_add("write", lambda *changes: self.link_typed())
-        for choice in (self.language, self.translate_to, self.output, self.keep, self.pictures, self.gpu, self.originals):
+        for choice in (self.language, self.translate_to, self.output, self.keep, self.pictures, self.gpu, self.originals,
+                       self.split):
             choice.trace_add("write", lambda *changes: self.remember_choices())
         root.protocol("WM_DELETE_WINDOW", self.close)
         if home.FROZEN:
@@ -502,20 +505,48 @@ class App:
         languages.pack(side="left")
 
         _, saving = named(1, self.t("Save as"))
-        for key, (*_, short) in OUTPUTS.items():
-            ttk.Checkbutton(saving, text=self.t(short), variable=self.saves[key],
-                            command=lambda key=key: self.change_save_as(key)).pack(side="left", padx=(0, 12))
+        self.save_ticks = {key: ttk.Checkbutton(saving, text=self.t(short), variable=self.saves[key],
+                                                command=lambda key=key: self.change_save_as(key))
+                           for key, (*_, short) in OUTPUTS.items()}
 
-        _, holding = named(2, self.t("Include"))
-        line = ttk.Frame(holding)
-        line.pack(anchor="w")
-        ticks = {}
-        for key, label in INCLUDES.items():
-            ticks[key] = ttk.Checkbutton(line, text=self.t(label), variable=self.includes[key],
-                                         command=lambda key=key: self.change_include(key))
-            ticks[key].pack(side="left", padx=(0, 12))
-        self.screen_tick = ticks["screen"]
-        self.reasons["screen"] = why(line, holding)
+        label, holding = named(2, self.t("Include"))
+        label.grid_configure(sticky="nw")  # level with its boxes, not between them and the tick below
+        row = ttk.Frame(holding)
+        row.pack(anchor="w")
+        line = ttk.Frame(row)
+        line.pack(side="left")
+        self.include_ticks = {key: ttk.Checkbutton(line, text=self.t(label), variable=self.includes[key],
+                                                   command=lambda key=key: self.change_include(key))
+                              for key, label in INCLUDES.items()}
+        self.screen_tick = self.include_ticks["screen"]
+        self.reasons["screen"] = why(row, holding)
+
+        # Save as and Include share their columns, so the boxes stand under one another.
+        gap = round(8 * self.scale)
+        for ticks, frame in ((self.save_ticks, saving), (self.include_ticks, line)):
+            for number, tick in enumerate(ticks.values()):
+                tick.grid(row=0, column=number, sticky="w")
+        self.root.update_idletasks()  # their widths are known only once laid out
+        for number, pair in enumerate(zip(self.save_ticks.values(), self.include_ticks.values())):
+            widest = max(tick.winfo_reqwidth() for tick in pair) + gap
+            saving.columnconfigure(number, minsize=widest)
+            line.columnconfigure(number, minsize=widest)
+        for tick in list(self.save_ticks.values())[len(self.include_ticks):]:
+            tick.grid_configure(padx=(0, gap))
+
+        parting = ttk.Frame(holding)
+        parting.pack(anchor="w", pady=(4, 0))
+        self.split_tick = ttk.Checkbutton(parting, text=self.t("A file for each part"), variable=self.split)
+        self.split_tick.pack(side="left")
+        ttk.Button(parting, text="ⓘ", width=0, style="Info.TButton", command=lambda: self.show("split")).pack(
+            side="left", anchor="n")
+        told = ttk.Frame(holding)  # its note is shown with grid, which this frame's packed rows cannot take
+        told.pack(anchor="w")
+        ttk.Frame(told, height=1).grid(row=0, column=0)  # keeps no room once the note is shut
+        about_split = ttk.Label(told, style="Quiet.TLabel", wraplength=round(280 * self.scale), text=self.t(
+            "Writes what is said, what is on screen and any summary each into a file of its own. Subtitles stay one "
+            "file."))
+        about_split.grid(row=1, column=0, sticky="w")
 
         naming, where = named(3, self.t("Save to"))  # the box shows the folder, the button changes it
         where.columnconfigure(0, weight=1)
@@ -526,7 +557,7 @@ class App:
         ttk.Button(where, text="✕", width=0, command=self.reset_folder).grid(row=0, column=2, padx=(4, 0))
         self.show_folder()
 
-        self.notes = {"colours": meanings}
+        self.notes = {"colours": meanings, "split": about_split}
         _, keeping_models = named(4, self.t("Models"))  # download them, or open the folder they are in
         self.get_models = ttk.Button(keeping_models, command=self.models_button)
         self.get_models.pack(side="left")
@@ -684,7 +715,7 @@ class App:
         self.settings.update(video_language=self.language.get(), translate_to=self.translate_to.get() or None,
                              output=self.output.get(), save_as=self.offered(), include=self.included(),
                              keep_videos=self.keep.get(),
-                             keep_pictures=self.pictures.get(), use_gpu=self.gpu.get(),
+                             keep_pictures=self.pictures.get(), use_gpu=self.gpu.get(), separate_files=self.split.get(),
                              keep_original=self.originals.get())
         self.settings.pop("indonesian", None)
         write_settings(self.folder, self.settings)
@@ -1093,7 +1124,7 @@ class App:
         choices = (target, notes.LANGUAGES[self.language.get()],
                    self.better.get() and not self.downloading)
         extras = {"pictures": self.pictures.get(), "output": self.output.get(), "include": self.included(),
-                  "gpu": self.gpu.get(), "originals": self.originals.get()}
+                  "gpu": self.gpu.get(), "originals": self.originals.get(), "split": self.split.get()}
         if localai:
             extras.update(localai.extras(self.folder, self.gpu.get()))
         threading.Thread(target=self.work, args=(link, videos, self.notes_folder(), self.keep.get(), extras,

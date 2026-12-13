@@ -445,6 +445,78 @@ class ExtendedSummary(unittest.TestCase):
         self.assertTrue(text.startswith("Summary\nA plan.\n\nA budget.\n\n- The plan (0:00)\n\nWhat's said\n"), text)
 
 
+class SeparateFiles(unittest.TestCase):
+    class Summing:
+        remark = ""
+
+        def correct(self, speech, seen, doubted, *job):
+            return speech, doubted
+
+        def summary(self, *job):
+            return [("0:00", "A point")]
+
+        def synopsis(self, *job):
+            return []
+
+        def tidy(self, speech, translated, doubted, *job):
+            return speech, translated, doubted
+
+        def close(self):
+            pass
+
+    def made(self, folder, **more):
+        video, picture = Path(folder, "a.mp4"), Path(folder, "shot.jpg")
+        video.write_bytes(b"v")
+        picture.write_bytes(b"j")
+        look = {"time": 0, "lines": ["On the screen"], "pixels": bytes(1024), "picture": picture}
+        with mock.patch.object(notes, "listen", return_value=([(0, "spoken words", 1)], "en")), \
+                mock.patch.object(notes, "watch", return_value=[look]), \
+                mock.patch.object(Path, "is_file", return_value=True):
+            return notes.make_notes(video, split=True, **more)
+
+    def test_each_part_gets_its_own_file_and_nothing_is_overwritten(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = self.made(folder, local=self.Summing())
+            again = self.made(folder, local=self.Summing())
+            names = sorted(path.name for path in Path(folder).iterdir() if " - " in path.name)
+            speech, screen, summary = (Path(folder, f"a - {part}.md").read_text(encoding="utf-8")
+                                       for part in ("speech", "screen", "summary"))
+        self.assertEqual((first.name, again.name), ("a - speech.md", "a (2) - speech.md"))
+        self.assertEqual(names, [f"a{n} - {part}" for n in (" (2)", "")
+                                 for part in ("screen-frames", "screen.md", "speech.md", "summary.md")])
+        self.assertIn("spoken words", speech)
+        self.assertNotIn("On the screen", speech)
+        self.assertNotIn("A point", speech)
+        self.assertIn("On the screen", screen)
+        self.assertIn("](a%20-%20screen-frames/0-00.jpg)", screen)
+        self.assertNotIn("spoken words", screen)
+        self.assertIn("- A point (0:00)", summary)
+        self.assertIn("Check it against the speech file.", summary)
+        self.assertNotIn("spoken words", summary)
+
+    def test_text_files_are_split_the_same_way_and_subtitles_are_not(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.made(folder, output="txt")
+            said = Path(folder, "a - speech.txt").read_text(encoding="utf-8")
+            shown = Path(folder, "a - screen.txt").read_text(encoding="utf-8")
+            subtitles = self.made(folder, output="srt")
+        self.assertEqual((said, shown, subtitles.name), ("spoken words\n", "On the screen\n", "a.srt"))
+
+    def test_a_part_with_no_translated_line_does_not_say_it_has_one(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(notes.translate, "translate", return_value={"spoken words": "kata"}):
+            self.made(folder, target="id")
+            speech = Path(folder, "a - speech.md").read_text(encoding="utf-8")
+            screen = Path(folder, "a - screen.md").read_text(encoding="utf-8")
+        self.assertIn("machine translation", speech)
+        self.assertNotIn("machine translation", screen)
+
+    def test_one_part_alone_keeps_the_usual_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = self.made(folder, include=("said",))
+        self.assertEqual(path.name, "a.md")
+
+
 class Lists(unittest.TestCase):
     def test_a_line_from_the_screen_cannot_start_a_list_of_its_own(self):
         for line, written in [("1. Check the owner", "1\\. Check the owner"), ("2) Again", "2\\) Again"),

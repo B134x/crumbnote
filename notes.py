@@ -216,7 +216,7 @@ def language_line(spoken, chosen):
 
 
 def build(name, speech, screens, translated=None, remark="", heard="", target="id", include=("said", "screen"), originals=True,
-          recording=False, doubted=(), points=(), synopsis=()):
+          recording=False, doubted=(), points=(), synopsis=(), words="the words below"):
     """translated maps an original line to its translation into target; remark is a line about that,
     heard about the speech."""
     translated = {line: other for line, other in (translated or {}).items() if other != line}
@@ -243,12 +243,11 @@ def build(name, speech, screens, translated=None, remark="", heard="", target="i
         page += ["Lines marked (unsure) are ones the speech model doubted. Check them against the sound.", ""]
     if points or synopsis:  # (time, point) pairs and paragraphs, from a local model
         if not synopsis:
-            trust = "Check it against the words below."
+            trust = f"Check it against {words}."
         elif points:
-            trust = ("Check it against the words below. The paragraphs cite no times, so nothing checked them against "
-                     "the recording.")
+            trust = f"Check it against {words}. The paragraphs cite no times, so nothing checked them against the recording."
         else:
-            trust = "Nothing checked these paragraphs against the recording, so check them against the words below."
+            trust = f"Nothing checked these paragraphs against the recording, so check them against {words}."
         page += ["## Summary", "", f"Written by a local model. {trust}", ""]
         for paragraph in synopsis:
             page += [escape(paragraph), ""]
@@ -352,6 +351,26 @@ def free_name(video, into=None):
         number += 1
         name = f"{video.stem} ({number})"
     return name
+
+
+def free_stem(stem, parts, endings, into):
+    """A name no earlier file or folder is using, for all the parts of one run together."""
+    name, number = stem, 1
+    while any((into / f"{name} - {part}{ending}").exists() for part in parts for ending in endings):
+        number += 1
+        name = f"{stem} ({number})"
+    return name
+
+
+def place(screens, folder):
+    """Copies each screen's picture into folder. Returns [(look, its address from the notes)]."""
+    placed = []
+    for look in screens:
+        folder.mkdir(exist_ok=True)
+        picture = f"{stamp(look['time']).replace(':', '-')}.jpg"
+        shutil.copyfile(look["picture"], folder / picture)
+        placed.append((look, f"{folder.name}/{picture}"))
+    return placed
 
 
 def run(tool, *arguments, stop=None):
@@ -468,11 +487,12 @@ def watch(video, work, progress, stop=None, gpu=False, slower=lambda: None):
 
 def make_notes(video, progress=lambda text, *values: None, target=None, language=None, better=False,
                stop=None, pictures=True, output="md", include=("said", "screen"), gpu=False, into=None, originals=True,
-               local=None, warn=lambda text: None):
+               local=None, warn=lambda text: None, split=False):
     """Writes one file beside the video and returns its path. output is "md" for notes (with <name>-frames
     if pictures are kept), "txt" for the words alone or "srt" for subtitles. target is a language to
     translate into, or None. include says whether to take down what is said, what is on screen, or both;
-    subtitles are always what is said."""
+    subtitles are always what is said. With split, what is said, what is on screen and the summary each get a
+    file of their own, and the first one's path is returned."""
     video = Path(video).resolve()
     recording = video.suffix.lower() in AUDIO_TYPES  # sound only: there is no screen to read
     if not recording and video.suffix.lower() not in VIDEO_TYPES:
@@ -563,6 +583,32 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
         if local and local.remark:
             remark = f"{remark} {local.remark}".strip()
         check(stop)  # the last moment to stop: from here the file is written
+        parts = [part for part, there in (("speech", speech), ("screen", screens), ("summary", points or synopsis))
+                 if there] if split and output != "srt" else []
+        if len(parts) > 1:  # one part alone keeps the usual name
+            heard = language_line(spoken, language) if speech else ""
+            if output == "txt":
+                stem = free_stem(video.stem + (f".{target}" if translated else ""), parts, (".txt",), into)
+                pages = {"speech": lambda: plain_text(speech, [], translated, originals, doubted),
+                         "screen": lambda: plain_text([], [(look, None) for look in screens], translated, originals),
+                         "summary": lambda: plain_text([], [], {}, points=points, synopsis=synopsis)}
+            else:
+                stem = free_stem(video.stem, parts, (".md", "-frames"), into)
+                shown = lambda: (place(screens, into / f"{stem} - screen-frames") if pictures
+                                 else [(look, None) for look in screens])
+                # Each file is given its own lines' translations only, so it claims none it does not hold.
+                own = lambda lines: {line: translated[line] for line in lines if line in translated}
+                pages = {"speech": lambda: build(video.stem, speech, [], own(text for _, text, *_ in speech), remark,
+                                                 heard, target or "id", ("said",), originals, recording, doubted),
+                         "screen": lambda: build(video.stem, [], shown(),
+                                                 own(line for look in screens for line in look["lines"]), "", "",
+                                                 target or "id", ("screen",), originals, recording),
+                         "summary": lambda: build(video.stem, [], [], include=(), recording=recording, points=points,
+                                                  synopsis=synopsis, words="the speech file")}
+            made = [into / f"{stem} - {part}.{output}" for part in parts]
+            for part, path in zip(parts, made):
+                path.write_text(pages[part](), encoding="utf-8")
+            return made[0]
         if output != "md":
             path = free_path(video, target if translated else "", f".{output}", into)
             page = (subtitles(speech, translated, originals) if output == "srt" else
@@ -572,12 +618,7 @@ def make_notes(video, progress=lambda text, *values: None, target=None, language
             return path
         name = free_name(video, into)
         folder = into / f"{name}-frames"
-        placed = [] if pictures else [(look, None) for look in screens]
-        for look in screens if pictures else []:
-            folder.mkdir(exist_ok=True)
-            picture = f"{stamp(look['time']).replace(':', '-')}.jpg"
-            shutil.copyfile(look["picture"], folder / picture)
-            placed.append((look, f"{folder.name}/{picture}"))
+        placed = place(screens, folder) if pictures else [(look, None) for look in screens]
         path = into / f"{name}.md"
         heard = language_line(spoken, language) if speech else ""
         path.write_text(build(name, speech, placed, translated, remark, heard, target or "id", include, originals,

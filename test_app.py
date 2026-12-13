@@ -143,6 +143,34 @@ class RightClick(unittest.TestCase):
         self.assertEqual(for_a_file, usual)
 
 
+class FileForEachPart(unittest.TestCase):
+    def test_the_tick_is_kept_reaches_the_job_and_shares_the_columns_above_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = tk.Tk()
+            root.geometry("+-3000+0")  # places are worked out only for a window that is on a screen
+            try:
+                window = app.App(root, Path(folder))
+                window.show("options")
+                window.show("preferences")
+                root.update()
+                x = lambda widget: widget.winfo_rootx()
+                columns = (x(window.save_ticks["md"]) == x(window.include_ticks["said"]) == x(window.split_tick),
+                           x(window.save_ticks["txt"]) == x(window.include_ticks["screen"]))
+                window.show("split")  # the ⓘ beside the tick
+                shown = window.notes["split"].winfo_manager()
+                before = window.split.get()
+                window.split_tick.invoke()
+                window.videos = [Path(folder, "a.mp4")]
+                with mock.patch.object(app.threading, "Thread") as thread:
+                    window.start()
+                asked = thread.call_args.kwargs["args"][4]["split"]
+                kept = app.read_settings(Path(folder))["separate_files"]
+            finally:
+                root.destroy()
+        self.assertEqual((columns, shown), ((True, True), "grid"))
+        self.assertEqual((before, asked, kept), (False, True, True))
+
+
 class Words(unittest.TestCase):
     def test_every_text_has_all_app_languages(self):
         found = set(shown_texts()) | set(notes.LANGUAGES) | {text for pair in app.OUTPUTS.values() for text in pair}
@@ -179,12 +207,12 @@ class Preferences(unittest.TestCase):
             plain = {"app_language": "en", "better_speech": False, "video_language": "Detect automatically",
                      "translate_to": None, "save_as": ["md", "txt", "srt"], "output": "md", "include": ["said", "screen"],
                      "use_gpu": True, "keep_original": True, "keep_videos": True,
-                     "keep_pictures": True, "asked_models": False, "notes_folder": None}
+                     "keep_pictures": True, "separate_files": False, "asked_models": False, "notes_folder": None}
             self.assertEqual(app.read_settings(folder), plain)
             chosen = {"app_language": "jv", "better_speech": True, "video_language": "Japanese",
                       "translate_to": "en", "save_as": ["txt", "srt"], "output": "srt", "include": ["screen"],
                       "use_gpu": False, "keep_original": False, "keep_videos": False,
-                      "keep_pictures": False, "asked_models": True, "notes_folder": str(folder / "mine")}
+                      "keep_pictures": False, "separate_files": True, "asked_models": True, "notes_folder": str(folder / "mine")}
             app.write_settings(folder, chosen)
             self.assertEqual(app.read_settings(folder), chosen)
             wrong = ('{"app_language": "xx", "better_speech": "yes", "video_language": "Latin", "translate_to": "jv", '

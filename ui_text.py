@@ -111,6 +111,13 @@ TEXT = {
     "Copy": ("复制", "コピー", "Salin", "Salin"),
     "Paste": ("粘贴", "貼り付け", "Tempel", "Tempel"),
     "Use link": ("使用链接", "リンクを使う", "Nganggo tautan", "Pakai tautan"),
+    "A file for each part": ("每部分单独一个文件", "部分ごとに別ファイル", "Saben perangan siji berkas",
+        "Satu berkas per bagian"),
+    "Writes what is said, what is on screen and any summary each into a file of its own. Subtitles stay one file.": (
+        "将语音内容、屏幕文字和摘要分别写入各自的文件。字幕仍为一个文件。",
+        "話した内容、画面の文字、要約をそれぞれ別のファイルに書き出します。字幕は1つのファイルのままです。",
+        "Omongan, tulisan ing layar lan ringkesan ditulis ing berkas dhewe-dhewe. Subtitle tetep siji berkas.",
+        "Ucapan, teks di layar, dan ringkasan ditulis ke berkas masing-masing. Subtitle tetap satu berkas."),
     "FAQ": ("常见问题", "よくある質問", "Pitakonan umum", "Tanya jawab"),
     "Check for updates": ("查看更新", "更新を確認", "Priksa versi anyar", "Cek pembaruan"),
     "Keep original": ("保留原文", "原文も残す", "Simpen asline", "Simpan aslinya"),
