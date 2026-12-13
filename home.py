@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 PAGE = "https://github.com/B134x/crumbnote"
 FROZEN = getattr(sys, "frozen", False)
 HOME = Path(sys.executable if FROZEN else __file__).resolve().parent
