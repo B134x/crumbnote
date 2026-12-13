@@ -1115,7 +1115,8 @@ class App:
             try:
                 notes.check(stop)
                 if link:
-                    self.later(lambda: self.t("Downloading the video…"))
+                    if not links.copy_of(link, folder):  # a copy from an earlier run is used as it is
+                        self.later(lambda: self.t("Downloading the video…"))
                     made = notes_from_link(job, folder, keep_video, stop, progress, *choices, **more)
                     history.remember(self.folder, links.clean_link(link), made)
                 else:
