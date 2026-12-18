@@ -50,6 +50,19 @@ def join(tokens):
     return re.sub(r"([(\[])\s+", r"\1", text).strip()
 
 
+# The emoji blocks, plus the older emojis that sit among ordinary symbols. Keys, notes, ticks and arrows stay.
+EMOJI = re.compile("[\U0001F000-\U0001FAFF\u200D\uFE0F\u20E3\u2600\u2601\u263A\u2705\u2728\u274C\u274E"
+                   "\u2753-\u2755\u2757\u2764\u26A0\u26A1\u2B50\u2B55]")
+
+
+def without_emoji(line):
+    """The line as the model should read it. Emojis only confuse it. Nothing else changes."""
+    if not EMOJI.search(line):
+        return line
+    text = re.sub(r"\s+", " ", EMOJI.sub(" ", line)).strip()
+    return re.sub(r" ([.,!?;:])", r"\1", text)
+
+
 def worth_it(line):
     """Code, addresses and lone words are better left as they are."""
     if KANA.search(line) or HAN.search(line):
@@ -125,6 +138,13 @@ def handed_back(line, other):
 def translate(speech, screen, spoken, target="id", folders=(MODEL, MANY), device="cpu"):
     """Returns {line: translation}. speech and screen are lists of lines; spoken is the speech's language.
     Lines already in the target language are left out."""
+    # The model reads each line without its emojis, and the answer is filed under the line as it was written.
+    origin = {}
+    for line in [*speech, *screen]:
+        if without_emoji(line):
+            origin.setdefault(without_emoji(line), []).append(line)
+    speech, screen = [without_emoji(line) for line in speech if without_emoji(line)], \
+        [without_emoji(line) for line in screen if without_emoji(line)]
     wanted = {}
     said = CODES.get(spoken)
     for line in speech:
@@ -155,9 +175,10 @@ def translate(speech, screen, spoken, target="id", folders=(MODEL, MANY), device
     english_app = {line for line, source in wanted.items()
                    if target == "en" and source == "id" and line not in spoken_lines and not looks_indonesian(line)}
     # Nothing back, a broken answer or the line said again leaves the line as it was.
-    return {line: other for line, other in done.items()
+    kept = {line: other for line, other in done.items()
             if other and not broken(other) and not repeats(line, other)
             and not (line in english_app and handed_back(line, other))}
+    return {written: other for line, other in kept.items() for written in origin.get(line, [line])}
 
 
 class Translator:

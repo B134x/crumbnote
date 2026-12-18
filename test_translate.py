@@ -186,6 +186,34 @@ class Sources(unittest.TestCase):
         many.assert_not_called()
 
 
+class Emojis(unittest.TestCase):
+    def test_emojis_are_dropped_from_what_the_model_reads(self):
+        for line, clean in [("I love this 😍 so much", "I love this so much"), ("Great job 👍🏽!", "Great job!"),
+                            ("❤️ Thanks for watching", "Thanks for watching"), ("Family 👨‍👩‍👧 time", "Family time"),
+                            ("✅ Done", "Done"), ("New ✨ look", "New look"), ("⭐ Rate us", "Rate us")]:
+            with self.subTest(line=line):
+                self.assertEqual(translate.without_emoji(line), clean)
+
+    def test_marks_that_are_not_emojis_stay(self):
+        for line in ["Price: $5 © 2026", "100% 完成", "Step 1 → Step 2", "Tom & Jerry™", "Press ⌘ K to search",
+                     "♪ Happy birthday ♪", "✓ Done", "A ➜ B", "★ 4.5"]:
+            with self.subTest(line=line):
+                self.assertEqual(translate.without_emoji(line), line)
+
+    def test_the_answer_is_filed_under_the_line_as_it_was_written(self):
+        with mock.patch.object(translate, "Translator") as english, mock.patch.object(translate, "ManyTranslator"):
+            english.return_value.return_value = {"I love this so much": "Aku suka ini"}
+            done = translate.translate(["I love this 😍 so much"], [], "en")
+        self.assertEqual(done, {"I love this 😍 so much": "Aku suka ini"})
+        english.return_value.assert_called_once_with(["I love this so much"])
+
+    def test_a_line_of_nothing_but_emojis_is_not_translated(self):
+        with mock.patch.object(translate, "Translator") as english, mock.patch.object(translate, "ManyTranslator") as many:
+            self.assertEqual(translate.translate(["🎉🎉🎉"], ["🔥", "👍 👍"], "en"), {})
+        english.assert_not_called()
+        many.assert_not_called()
+
+
 class Notes(unittest.TestCase):
     def test_the_translation_sits_beside_the_original(self):
         page = notes.build("a", [(1.0, "Keep less data.")], [(screen(0, "Login rules", "Server"), "f/0.jpg")],
