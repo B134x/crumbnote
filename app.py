@@ -35,7 +35,7 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 OUTPUTS = {"md": ("Notes (.md)", "Make notes", "Notes"), "txt": ("Text (.txt)", "Make text", "Text"),
            "srt": ("Subtitles (.srt)", "Make subtitles", "Subtitles")}
 # What the model downloads add up to, to say how far they have got.
-MODEL_BYTES, BETTER_BYTES = 1_070_000_000, 1_530_000_000
+MODEL_BYTES, BETTER_BYTES = 1_070_000_000, 1_620_000_000
 # What a file can hold, ticked under Include.
 INCLUDES = {"said": "Speech", "screen": "Screen"}
 # How each speech language did in testing (docs/languages-review.md), shown in the list beside its name.
@@ -589,7 +589,7 @@ class App:
             return box
 
         self.bigger = explained(0, "about", self.t("Bigger speech model"), self.better,
-                                self.t("More accurate, about 3 times slower. 1.5 GB."), command=self.change_better)
+                                self.t("More accurate, up to 2 times slower. 1.6 GB."), command=self.change_better)
         if sys.platform == "win32":
             nvidia, speech, screen = notes.card()
             switch = explained(2, "card", self.t("Use graphics card"), self.gpu,
@@ -895,7 +895,7 @@ class App:
         wanted = self.better.get()
         if wanted and not notes.have_better():
             self.better.set(False)  # stays off until the files are here
-            question = self.t("This downloads 1.5 GB from Hugging Face (Systran/faster-whisper-medium). "
+            question = self.t("This downloads 1.6 GB from Hugging Face (mobiuslabsgmbh/faster-whisper-large-v3-turbo). "
                               "Download it now?")
             if messagebox.askyesno(self.t("Download the bigger speech model?"), question, parent=self.root):
                 self.better.set(True)  # ticked while it downloads; saved only once the files have passed their check
@@ -971,7 +971,7 @@ class App:
         # A cancelled download keeps its finished files, so the bar counts what is there already.
         self.watched = notes.BETTER if self.fetching_better else notes.MODELS
         self.share = 0
-        self.tell(lambda: self.t("Downloading the bigger speech model (1.5 GB). This can take a while…"
+        self.tell(lambda: self.t("Downloading the bigger speech model (1.6 GB). This can take a while…"
                                  if self.fetching_better else "Downloading the models (1.1 GB)…"))
         self.refresh()
         self.watch_download()
@@ -1085,8 +1085,8 @@ class App:
         self.refresh()
 
     def pick(self):
-        kinds = " ".join("*" + kind for kind in notes.VIDEO_TYPES + notes.AUDIO_TYPES)
-        chosen = filedialog.askopenfilenames(title=self.t("Choose file"), filetypes=[(self.t("Video and audio"), kinds)])
+        kinds = " ".join("*" + kind for kind in notes.VIDEO_TYPES + notes.AUDIO_TYPES + notes.PICTURE_TYPES)
+        chosen = filedialog.askopenfilenames(title=self.t("Choose file"), filetypes=[(self.t("Video, audio and pictures"), kinds)])
         if not chosen:
             return
         self.link.set("")

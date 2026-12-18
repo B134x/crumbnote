@@ -124,7 +124,7 @@ Run `setup_app.py --gpu` (Windows). An NVIDIA card speeds up speech, translation
 | Job | Model | Size | Licence |
 |---|---|---|---|
 | Speech | [faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | 486 MB | MIT |
-| Speech, optional | [faster-whisper-medium](https://huggingface.co/Systran/faster-whisper-medium) | 1.5 GB | MIT |
+| Speech, optional | [faster-whisper-large-v3-turbo](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo) | 1.6 GB | MIT |
 | Finding text on screen | PP-OCRv4 detector, ships with [RapidOCR](https://github.com/RapidAI/RapidOCR) | 16 MB | Apache-2.0 |
 | Screen text | [PP-OCRv5](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx) by PaddlePaddle | 17 MB | Apache-2.0 |
 | English to Indonesian | [OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT) by Jörg Tiedemann and Santhosh Thottingal, packaged by [Argos Translate](https://github.com/argosopentech/argos-translate) | 68 MB | CC-BY 4.0 |

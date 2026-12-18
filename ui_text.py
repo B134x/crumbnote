@@ -16,7 +16,8 @@ TEXT = {
     "Javanese": ("爪哇语", "ジャワ語", "Jawa", "Jawa"),
     "Choose file…": ("选择文件…", "ファイルを選ぶ…", "Pilih berkas…", "Pilih berkas…"),
     "Choose file": ("选择文件", "ファイルを選ぶ", "Pilih berkas", "Pilih berkas"),
-    "Video and audio": ("视频和音频", "動画と音声", "Video lan audio", "Video dan audio"),
+    "Video, audio and pictures": (
+        "视频、音频和图片", "動画・音声・画像", "Video, audio lan gambar", "Video, audio, dan gambar"),
     "Make notes": ("生成笔记", "ノートを作成", "Gawe cathetan", "Buat catatan"),
     "Open folder": ("打开文件夹", "フォルダーを開く", "Bukak folder", "Buka folder"),
     "History ({})": ("历史记录 ({})", "履歴 ({})", "Riwayat ({})", "Riwayat ({})"),
@@ -29,16 +30,16 @@ TEXT = {
         "大きい音声モデルをダウンロードしますか？",
         "Undhuh model swara sing luwih gedhe?",
         "Unduh model suara yang lebih besar?"),
-    "This downloads 1.5 GB from Hugging Face (Systran/faster-whisper-medium). Download it now?": (
-        "将从 Hugging Face 下载 1.5 GB（Systran/faster-whisper-medium）。现在下载吗？",
-        "Hugging Face から 1.5 GB（Systran/faster-whisper-medium）をダウンロードします。今すぐ実行しますか？",
-        "Iki bakal ngundhuh 1,5 GB saka Hugging Face (Systran/faster-whisper-medium). Undhuh saiki?",
-        "Ini akan mengunduh 1,5 GB dari Hugging Face (Systran/faster-whisper-medium). Unduh sekarang?"),
-    "Downloading the bigger speech model (1.5 GB). This can take a while…": (
-        "正在下载更大的语音模型（1.5 GB），可能需要一些时间…",
-        "大きい音声モデル（1.5 GB）をダウンロードしています。しばらくかかります…",
-        "Lagi ngundhuh model swara sing luwih gedhe (1,5 GB). Bisa rada suwe…",
-        "Sedang mengunduh model suara yang lebih besar (1,5 GB). Ini bisa memakan waktu…"),
+    "This downloads 1.6 GB from Hugging Face (mobiuslabsgmbh/faster-whisper-large-v3-turbo). Download it now?": (
+        "将从 Hugging Face 下载 1.6 GB（mobiuslabsgmbh/faster-whisper-large-v3-turbo）。现在下载吗？",
+        "Hugging Face から 1.6 GB（mobiuslabsgmbh/faster-whisper-large-v3-turbo）をダウンロードします。今すぐ実行しますか？",
+        "Iki bakal ngundhuh 1,6 GB saka Hugging Face (mobiuslabsgmbh/faster-whisper-large-v3-turbo). Undhuh saiki?",
+        "Ini akan mengunduh 1,6 GB dari Hugging Face (mobiuslabsgmbh/faster-whisper-large-v3-turbo). Unduh sekarang?"),
+    "Downloading the bigger speech model (1.6 GB). This can take a while…": (
+        "正在下载更大的语音模型（1.6 GB），可能需要一些时间…",
+        "大きい音声モデル（1.6 GB）をダウンロードしています。しばらくかかります…",
+        "Lagi ngundhuh model swara sing luwih gedhe (1,6 GB). Bisa rada suwe…",
+        "Sedang mengunduh model suara yang lebih besar (1,6 GB). Ini bisa memakan waktu…"),
     "The bigger speech model is ready.": (
         "更大的语音模型已就绪。",
         "大きい音声モデルの準備ができました。",
@@ -156,11 +157,21 @@ TEXT = {
         "この動画の映像を読み込めませんでした。",
         "Gambar ing video iki ora bisa diwaca.",
         "Gambar di video ini tidak bisa dibaca."),
-    "Choose a video or audio file: {}": (
-        "请选择视频或音频文件：{}",
-        "動画か音声のファイルを選んでください：{}",
-        "Pilih berkas video utawa audio: {}",
-        "Pilih berkas video atau audio: {}"),
+    "Choose a video, audio or picture file: {}": (
+        "请选择视频、音频或图片文件：{}",
+        "動画、音声、画像のいずれかのファイルを選んでください：{}",
+        "Pilih berkas video, audio utawa gambar: {}",
+        "Pilih berkas video, audio, atau gambar: {}"),
+    "This picture could not be read.": (
+        "无法读取这张图片。",
+        "この画像は読み取れませんでした。",
+        "Gambar iki ora bisa diwaca.",
+        "Gambar ini tidak dapat dibaca."),
+    "A picture has no subtitles. Choose notes or plain text.": (
+        "图片没有字幕。请选择笔记或纯文本。",
+        "画像には字幕がありません。ノートかテキストを選んでください。",
+        "Gambar ora duwe subtitle. Pilih cathetan utawa teks biasa.",
+        "Gambar tidak punya subtitle. Pilih catatan atau teks biasa."),
     "That file is no longer there.": (
         "该文件已不存在。",
         "そのファイルはもうありません。",
@@ -251,11 +262,11 @@ TEXT = {
     "Text": ("文本", "テキスト", "Teks", "Teks"),
     "Subtitles": ("字幕", "字幕", "Subtitle", "Subtitle"),
     "Text (.txt)": ("文本 (.txt)", "テキスト (.txt)", "Teks (.txt)", "Teks (.txt)"),
-    "More accurate, about 3 times slower. 1.5 GB.": (
-        "更准确，约慢 3 倍。1.5 GB。",
-        "より正確で、約3倍遅くなります。1.5 GB。",
-        "Luwih akurat, kira-kira 3 kali luwih alon. 1,5 GB.",
-        "Lebih akurat, sekitar 3 kali lebih lambat. 1,5 GB."),
+    "More accurate, up to 2 times slower. 1.6 GB.": (
+        "更准确，最多慢 2 倍。1.6 GB。",
+        "より正確ですが、最大2倍遅くなります。1.6 GB。",
+        "Luwih akurat, paling akeh 2 kali luwih alon. 1,6 GB.",
+        "Lebih akurat, paling lama 2 kali lebih lambat. 1,6 GB."),
     "Used for speech and screen.": (
         "用于语音和画面。",
         "音声と画面に使います。",

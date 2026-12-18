@@ -20,11 +20,13 @@ SPEECH = ("small", "Systran/faster-whisper-small", "536b0662742c02347bc0e980a010
            "tokenizer.json": "7818adb6de9fa3064d3ff81226fdd675be1f6344",
            "vocabulary.txt": "c9074644d9d1205686f16d411564729461324b75"})
 # Optional, from the app's Preferences: a bigger speech model that makes fewer mistakes.
-BETTER = ("medium", "Systran/faster-whisper-medium", "08e178d48790749d25932bbc082711ddcfdfbc4f",
-          {"model.bin": "9b45e1009dcc4ab601eff815b61d80e60ce3fd8c74c1a14f4a282258286b51ae",
-           "config.json": "242aa06a480a7b5509375c645097e87af5136774",
-           "tokenizer.json": "7818adb6de9fa3064d3ff81226fdd675be1f6344",
-           "vocabulary.txt": "c9074644d9d1205686f16d411564729461324b75"})
+BETTER = ("large-v3-turbo", "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+          "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+          {"model.bin": "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da",
+           "config.json": "0351d1d6870005e865747b781b5d7c23ea0459cd",
+           "tokenizer.json": "17456db595adc78a973f97d69d8cb50bc87c0b1c",
+           "vocabulary.json": "0adcd01e7c237205d593b707e66dd5d7bc785d2d",
+           "preprocessor_config.json": "931c77a740890c46365c7ae0c9d350ba3cca908f"})
 # Reads Chinese, Japanese and English text on screen (PaddlePaddle, Apache-2.0).
 SCREEN = ("ocr", "PaddlePaddle/PP-OCRv5_mobile_rec_onnx", "ed152b8b495f84de93cda5709d768548a9127622",
           {"inference.onnx": "da72dc72ca4dc220df0dfde68c1dedc31c58d3e76a25871122e5056227d50092",

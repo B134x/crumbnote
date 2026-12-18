@@ -35,6 +35,14 @@ def shown_texts():
                         yield part.value
 
 
+class TurboModel(unittest.TestCase):
+    def test_the_app_and_the_download_name_the_same_model_and_files(self):
+        folder, repo, revision, files = get_model.BETTER
+        self.assertEqual((notes.BETTER.name, set(files)), (folder, set(notes.BETTER_FILES)))
+        self.assertEqual(repo, "mobiuslabsgmbh/faster-whisper-large-v3-turbo")
+        self.assertIn("preprocessor_config.json", files)  # without it the model is fed the wrong sound picture
+
+
 class Ratings(unittest.TestCase):
     def test_each_language_has_a_colour_box_at_the_right_edge_and_a_mark_says_what_the_colours_mean(self):
         with tempfile.TemporaryDirectory() as folder:

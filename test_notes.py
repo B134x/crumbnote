@@ -169,6 +169,59 @@ class Pictures(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in Path(folder).iterdir()), ["a.md", "a.mp4"])
 
 
+class StillPictures(unittest.TestCase):
+    def test_a_picture_is_read_as_one_frame(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            picture, work = Path(folder, "shot.png"), Path(folder, "work")
+            work.mkdir()
+            Image.new("RGBA", (2000, 3000), "white").save(picture)
+            made = notes.still(picture, work)
+            with Image.open(made[0]) as frame:
+                self.assertEqual((len(made), frame.size, frame.mode), (1, (1080, 1620), "RGB"))
+
+    def test_a_picture_is_translated_without_choosing_its_language(self):
+        look = {"time": 0, "pixels": bytes(1024), "picture": "x.jpg", "lines": ["不要离开我。"]}
+        with tempfile.TemporaryDirectory() as folder:
+            picture = Path(folder, "shot.png")
+            picture.write_bytes(b"png")
+            with mock.patch.object(notes, "watch", return_value=[look]), mock.patch.object(Path, "is_file", return_value=True), \
+                    mock.patch.object(notes.translate, "translate", return_value={"不要离开我。": "Do not leave me."}):
+                page = notes.make_notes(picture, target="en", pictures=False).read_text(encoding="utf-8")
+        self.assertIn("Do not leave me.", page)
+        self.assertIn("taken from a picture", page)
+        self.assertNotIn("What's said", page)
+
+
+class Wrapped(unittest.TestCase):
+    def box(self, text, left, top, right, height=20):
+        return [[[left, top], [right, top], [right, top + height], [left, top + height]], text, 0.9]
+
+    def test_a_sentence_that_wraps_is_read_as_one(self):
+        found = [self.box("时间永远不能使他枯萎，你们要与我一同", 10, 0, 500),
+                 self.box("记住他的存在。", 10, 24, 190),
+                 self.box("他庇护过往，包容彷徨。他倾尽所有爱着我们以高尚的", 10, 80, 505),
+                 self.box("命途。", 10, 104, 90)]
+        self.assertEqual(notes.joined(found), ["时间永远不能使他枯萎，你们要与我一同记住他的存在。",
+                                               "他庇护过往，包容彷徨。他倾尽所有爱着我们以高尚的命途。"])
+
+    def test_a_line_broken_by_an_icon_is_one_line(self):
+        found = [self.box("时间永远不能", 10, 0, 130), self.box("使他枯萎，你们要与我一同", 165, 1, 500),
+                 self.box("记住", 10, 24, 50), self.box("他的存在吧。", 80, 24, 190),
+                 self.box("文件", 10, 80, 50), self.box("编辑", 75, 80, 115)]
+        self.assertEqual(notes.joined(found), ["时间永远不能使他枯萎，你们要与我一同记住他的存在吧。", "文件", "编辑"])
+
+    def test_english_keeps_its_space(self):
+        found = [self.box("Time can never make them wither, and you", 10, 0, 500), self.box("will remember.", 10, 24, 150)]
+        self.assertEqual(notes.joined(found), ["Time can never make them wither, and you will remember."])
+
+    def test_menus_paragraphs_and_finished_sentences_stay_apart(self):
+        found = [self.box("File", 10, 0, 50), self.box("Edit", 10, 24, 50),
+                 self.box("这是一个很长的句子，它在这里就已经说完了。", 10, 80, 500), self.box("下一句话。", 10, 104, 120),
+                 self.box("这一段没有标点但是后面隔了很远的距离", 10, 160, 500), self.box("另一段话", 10, 260, 100)]
+        self.assertEqual(notes.joined(found), [line[1] for line in found])
+
+
 class Outputs(unittest.TestCase):
     def test_subtitles_carry_the_times_and_split_a_long_line(self):
         self.assertEqual(notes.subtitles([(1.5, "Keep less data.", 3.0)], {}),
